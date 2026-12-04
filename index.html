@@ -2037,6 +2037,8 @@
     const ASCII_DAMAGE = {
       ENABLED: true,
       STRONG_RATIO: 0.09,      // доля хп: ниже — только пятно крови, выше — выбитый кусок
+      HP_CHUNK_STEP: 0.2,      // кусок срывается на каждом шаге потерянного hp; 0 — только по STRONG_RATIO
+      HP_CHUNK_HOLE: 0.18,     // размер куска от шага hp, в долях урона (умножается на число пройденных шагов)
       HOLE_AREA: 0.4,          // сколько сетки сносится на единицу доли урона
       HOLE_YIELD: 0.55,        // доля намеченной площади, которую реально выбивает рваный край
       HOLE_TARGET_CELLS: 70,   // площадь одного куска
@@ -2371,6 +2373,7 @@
         this.queued = [];
         this.buildTimer = null;
         this.retries = 0;
+        this.hpLost = 0;
       }
 
       async load(url) {
@@ -2447,6 +2450,7 @@
         } else {
           this.alive = new Uint8Array(art.cellCount).fill(1);
           this.destroyed = 0;
+          this.hpLost = 0;
         }
 
         this.revealDone = !reveal;
@@ -2471,6 +2475,7 @@
         this.alive.fill(1);
         this.settledFlag.fill(0);
         this.destroyed = 0;
+        this.hpLost = 0;
         this.particles.length = 0;
         this.revealDone = false;
         this.revealStart = null;
@@ -2742,9 +2747,18 @@
         const r = Math.max(0, Math.min(1, ratio));
         const capacity = art.body.length * cfg.MAX_DESTROYED - this.destroyed;
 
+        // Удары могут быть частыми и мелкими: без шага hp модель до конца боя только
+        // мажется кровью, так что кусок дополнительно срывается по пройденным долям hp.
+        const lostBefore = this.hpLost;
+        this.hpLost = lostBefore + r;
+        const stepped = cfg.HP_CHUNK_STEP > 0
+          ? Math.floor(this.hpLost / cfg.HP_CHUNK_STEP) - Math.floor(lostBefore / cfg.HP_CHUNK_STEP)
+          : 0;
+        const strength = Math.max(r, stepped * cfg.HP_CHUNK_HOLE);
+
         let removed = [];
-        if (r >= cfg.STRONG_RATIO && capacity > 4) {
-          const area = Math.min(Math.round(r * art.body.length * cfg.HOLE_AREA), Math.round(capacity));
+        if (strength >= cfg.STRONG_RATIO && capacity > 4) {
+          const area = Math.min(Math.round(strength * art.body.length * cfg.HOLE_AREA), Math.round(capacity));
           const chunks = Math.max(1, Math.min(cfg.HOLE_CHUNKS_MAX, Math.round(area / cfg.HOLE_TARGET_CELLS)));
           const per = Math.max(4, Math.round(area / chunks / cfg.HOLE_YIELD));
           for (let i = 0; i < chunks; i++) {
@@ -2753,7 +2767,7 @@
             removed = removed.concat(this._carve(center, per));
           }
         } else {
-          const count = Math.round(r * art.body.length * cfg.HOLE_AREA * 2.5);
+          const count = Math.round(strength * art.body.length * cfg.HOLE_AREA * 2.5);
           this._stain(Math.max(cfg.STAIN_CELLS_MIN, Math.min(cfg.STAIN_CELLS_MAX, count)));
         }
 
