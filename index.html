@@ -5,7 +5,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>ОХОТА</title>
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script>
+    window.FIGHTING_DEBUG_BOOT = new URLSearchParams(window.location.search).get('debug') === '1';
+    if (!window.FIGHTING_DEBUG_BOOT) {
+      document.write('<script src="https://telegram.org/js/telegram-web-app.js"><\/script>');
+    }
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Handjet:wght,ELSH@100..900,2&family=Press+Start+2P&display=swap"
@@ -181,8 +186,36 @@
       position: relative;
       overflow: hidden;
       background: #10251d;
-      background-image: radial-gradient(#31533f 1px, transparent 1px);
-      background-size: 5px 5px;
+      background-image: radial-gradient(#1c3a2b 1px, transparent 1px);
+      background-size: 8px 8px;
+    }
+
+    /* Дебаг-панель (?debug=1): метка режима поверх всего, включая оверлеи */
+    .debug-label {
+      position: absolute;
+      top: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: #63b85b;
+      font-size: 8px;
+      letter-spacing: 2px;
+      z-index: 300;
+    }
+
+    #debug-sprite-btn {
+      position: absolute;
+      top: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0d1f18;
+      border: 1px solid #63b85b;
+      color: #63b85b;
+      font-family: inherit;
+      font-size: 9px;
+      letter-spacing: 1px;
+      padding: 4px 10px;
+      cursor: pointer;
+      z-index: 300;
     }
 
     #status {
@@ -1592,6 +1625,8 @@
   </div>
 
   <div id="game" class="battle-awaiting">
+    <div id="debug-label" class="debug-label" hidden></div>
+    <button id="debug-sprite-btn" hidden>СПРАЙТ ▶</button>
     <div id="status">
       <div id="enemy-section">
         <div id="enemy-top">
@@ -1751,16 +1786,19 @@
   </div>
 
   <script>
-    const tg = window.Telegram.WebApp;
+    // ?debug=1: автономный запуск без Telegram и без API — сразу бой с подставным
+    // противником, чтобы смотреть спрайты, урон и кровь.
+    const DEBUG_MODE = Boolean(window.FIGHTING_DEBUG_BOOT);
+    const tg = DEBUG_MODE ? null : (window.Telegram?.WebApp || null);
     const startParamChatId = (() => {
       const parsed = Number.parseInt(tg?.initDataUnsafe?.start_param || "", 10);
       return Number.isSafeInteger(parsed) ? parsed : null;
     })();
-    tg.ready(); tg.expand();
+    if (!DEBUG_MODE && tg) { tg.ready(); tg.expand(); }
 
     window.BATTLE_API_URL = window.BATTLE_API_URL || "https://jesterapi.duckdns.org";
 
-    const initData = tg.initData || "";
+    const initData = DEBUG_MODE ? "" : (tg?.initData || "");
     let battle = null, tg_data = {}, apiReady = false, battleSeed = 0, logFlushInFlight = false;
 
     const loaderState = {
@@ -1859,6 +1897,7 @@
     }
 
     async function apiRequest(path, options = {}) {
+      if (DEBUG_MODE) throw new Error("API is disabled in debug mode");
       if (!initData) throw new Error("Telegram initData is unavailable");
       const response = await fetch(`${window.BATTLE_API_URL}${path}`, {
         ...options,
@@ -2021,6 +2060,8 @@
     // [satK, valK] для оттенка светлой и тёмной капли относительно цвета крови из json
     const ASCII_BLOOD_LIGHT = [0.7, 1.6];
     const ASCII_BLOOD_DARK = [1.05, 0.55];
+    // [satK, valK] усиления базового цвета крови до вывода светлой/тёмной капли; [1, 1] = без усиления
+    const ASCII_BLOOD_BOOST = [1.1, 1.45];
     const GLYPH_ASPECT = 0.6;
     const MIN_CELL_H = 2;
     // false = бейк только ужимается под слот; true = ещё и растягивается, когда
@@ -2032,6 +2073,12 @@
     // (вместе с пустыми полями из json), тогда спрайт стоит не по центру слота
     const ASCII_CROP_GRID = true;
     const ASCII_DEBRY_GRAVITY = 900;
+
+    // Контур вокруг спрайта: bake рисует два прохода — сначала все обводки,
+    // затем основные глифы поверх, поэтому контур виден только по силуэту.
+    const ASCII_OUTLINE_ENABLED = true;
+    const ASCII_OUTLINE_COLOR = '#060d09';
+    const ASCII_OUTLINE_WIDTH = 0.15; // толщина обводки, доля cellH (min 1px)
 
     // Каждый пункт — ручка настройки системы повреждений.
     const ASCII_DAMAGE = {
@@ -2049,8 +2096,56 @@
       STAIN_CELLS_MIN: 4,
       STAIN_CELLS_MAX: 16,
       STAIN_ALPHA: [0.45, 0.95],
+      STAIN_SPLASH: 0.7,         // разлёт точечных брызг от центра пятна (в долях радиуса раны)
+      BLOOD_GLYPHS: ['*', '%', '#', '+', 'x', '~'], // символы крови; [] = старая закраска квадратами
+      // Куски одного удара лепим вокруг точки попадания, иначе удар выглядит
+      // как несколько отдельных ран в разных местах тела.
+      CHUNK_SPREAD: 0.05,        // радиус разлёта кусков вокруг центра удара (доля большей стороны сетки)
+      // Разрез — альтернативный тип повреждения: тонкая длинная полоса, сильная (с дырой) или только кровавая.
+      SLASH_ENABLED: true,
+      SLASH_CHANCE: 0.5,         // шанс, что удар станет разрезом вместо круглой дыры/пятна
+      SLASH_WIDTH: 1.1,          // полуширина разреза (в клетках) — тонкий
+      SLASH_MIN_LEN: 4,          // минимальная полудлина разреза (в клетках)
+      SLASH_MAX_LEN_FRAC: 0.45,  // потолок полудлины как доля большей стороны модели
+      SLASH_BLOOD_RING: 1.6,     // ширина окраски кровью вокруг разреза (в клетках)
+      SLASH_CHUNKS: 1,           // полос на один удар: 1 = одна длинная рана вместо нескольких
       DEBRY_MAX: 14,
-      DEBRY_LIFE_MS: 520
+      DEBRY_LIFE_MS: 520,
+      // Капающая кровь: капля-«сосулька» из нескольких символов сочится с нижнего
+      // края раны и стекает вниз.
+      DRIP_ENABLED: true,
+      DRIP_HEADS: ['o', '*', '.', ','],  // голова капли — нижний, самый крупный символ
+      DRIP_TAIL: [':', '|', "'", '.'],   // хвост капли — тонкие символы над головой
+      DRIP_TAIL_LEN: 4,          // сколько символов в хвосте
+      DRIP_TAIL_SCALE: 1.35,     // множитель размера символов хвоста к базовому шрифту
+      DRIP_SCALE: 2.6,           // множитель размера шрифта головы к размеру клетки
+      DRIP_TAIL_STEP: 0.8,       // вертикальный шаг хвоста в базовых шрифтах
+      DRIP_TAIL_FADE: 0.6,       // затухание яркости хвоста кверху
+      DRIP_WANDER: 0.7,          // разброс точки выхода капли вдоль нижнего края раны (в клетках)
+      DRIP_EXIT_CAP: 24,         // сколько клеток вниз искать конец раны
+      DRIP_INTERVAL_MS: 300,     // базовая пауза между каплями
+      DRIP_MIN_INTERVAL_MS: 70,  // потолок частоты при множестве ран
+      DRIP_WOUND_FACTOR: 0.8,    // насколько каждая рана ускоряет капание
+      DRIP_GRAVITY: 240,         // капли падают медленнее кусков плоти
+      DRIP_LIFE_MS: 1200,
+      DRIP_MAX: 36,              // потолок одновременных капель
+      WOUND_MAX: 300,            // сколько раненых клеток помнить как источники капель
+      // Брызги крови: короткие ASCII-снаряды из раны в сторону удара.
+      SPLAT_ENABLED: true,
+      SPLAT_COUNT_MIN: 5,        // брызг на минимально сильный удар
+      SPLAT_COUNT_STEP: 0.35,    // сколько брызг добавляет каждая доля силы удара
+      SPLAT_COUNT_MAX: 22,       // потолок брызг за один удар
+      SPLAT_DIR: 'radial',       // направление по умолчанию: radial | left | right | up | down
+      SPLAT_SPREAD: 0.55,        // раствор вокруг направления (радиан; pi = во все стороны)
+      SPLAT_SPEED: [180, 520],   // начальная скорость разлёта в пикселях за секунду
+      SPLAT_GRAVITY: 480,        // брызги тяжелее капель и быстрее гаснут
+      SPLAT_DRAG: 0.9,           // торможение за секунду
+      SPLAT_LIFE_MS: 420,
+      SPLAT_MAX: 90,            // потолок живых брызг: старые улетают первыми
+      SPLAT_GLYPHS: [',', '.', '`', ';', "'"], // символы брызг — мелкие, как капли
+      SPLAT_MARKS: true,         // на полотне остаются точки от попаданий
+      SPLAT_MARK_ALPHA: [0.35, 0.8], // прозрачность таких меток
+      SPLAT_MARK_MAX: 10         // сколько меток оставить после удара
     };
 
     function clamp255(v) {
@@ -2134,7 +2229,7 @@
 
         const colorsRaw = Array.isArray(json.colors) ? json.colors : null;
         const mono = readColor(json.mono_color, ASCII_MONO_COLOR);
-        const blood = readColor(json.blood, [138, 20, 18]);
+        const blood = shadeRgb(readColor(json.blood, [138, 20, 18]), ASCII_BLOOD_BOOST[0], ASCII_BLOOD_BOOST[1]);
 
         const glyph = new Uint16Array(n);
         const color = new Uint32Array(n);
@@ -2206,6 +2301,21 @@
         const cssCache = new Map();
         const cx = cellW / 2;
         const cy = cellH / 2;
+
+        if (ASCII_OUTLINE_ENABLED) {
+          const w = Math.max(1, Math.round(cellH * ASCII_OUTLINE_WIDTH));
+          g.fillStyle = ASCII_OUTLINE_COLOR;
+          for (const j of this.body) {
+            const ch = this.chars[this.glyph[j]];
+            const x = (j % this.cols) * cellW + cx;
+            const y = ((j / this.cols) | 0) * cellH + cy;
+            g.fillText(ch, x - w, y);
+            g.fillText(ch, x + w, y);
+            g.fillText(ch, x, y - w);
+            g.fillText(ch, x, y + w);
+          }
+        }
+
         for (const j of this.body) {
           let css = cssCache.get(this.color[j]);
           if (!css) {
@@ -2370,6 +2480,11 @@
         this.ready = false;
         this.visible = false;
         this.particles = [];
+        this.drips = [];
+        this.splatters = [];
+        this.wounds = [];
+        this.woundFlag = null;
+        this.dripTimer = 0;
         this.queued = [];
         this.buildTimer = null;
         this.retries = 0;
@@ -2438,6 +2553,7 @@
         this._fitCss(box, dpr);
 
         this.settledFlag = new Uint8Array(art.cellCount);
+        this.woundFlag = new Uint8Array(art.cellCount);
         if (keepAlive) {
           // ресайз посреди боя: пробоины переносим, кровь остаётся на старом полотне
           this.alive = keepAlive;
@@ -2459,6 +2575,10 @@
         this.bandEnd = this.settledPtr;
         this.lastTs = 0;
         this.particles = [];
+        this.drips = [];
+        this.splatters = [];
+        this.wounds = [];
+        this.dripTimer = 0;
 
         if (!asciiViews.includes(this)) asciiViews.push(this);
 
@@ -2477,6 +2597,11 @@
         this.destroyed = 0;
         this.hpLost = 0;
         this.particles.length = 0;
+        this.drips.length = 0;
+        this.splatters.length = 0;
+        this.wounds.length = 0;
+        if (this.woundFlag) this.woundFlag.fill(0);
+        this.dripTimer = 0;
         this.revealDone = false;
         this.revealStart = null;
         this.settledPtr = 0;
@@ -2496,7 +2621,7 @@
         const queued = this.queued;
         this.queued = [];
         for (const job of queued) {
-          if (job.fatal) this.fatal();
+          if (job.fatal) this.fatal(job.options || {});
           else this.hit(job.ratio, job.options);
         }
       }
@@ -2569,9 +2694,10 @@
           ctx.drawImage(this.artCanvas, 0, 0);
         }
 
+        const now = ts || performance.now();
+        const dt = Math.min(0.05, Math.max(0, (now - (this.lastTs || now)) / 1000));
+
         if (this.particles.length) {
-          const now = ts || performance.now();
-          const dt = Math.min(0.05, Math.max(0, (now - (this.lastTs || now)) / 1000));
           const cw = this.cellW;
           const ch = this.cellH;
 
@@ -2592,6 +2718,9 @@
           busy = true;
         }
 
+        if (this._updateSplatter(dt, ctx)) busy = true;
+        if (this._updateDrips(dt, ctx)) busy = true;
+
         this.lastTs = ts;
         return busy;
       }
@@ -2608,6 +2737,7 @@
         if (!this.alive[j]) return false;
         this.alive[j] = 0;
         this.destroyed++;
+        this._addWound(j);
         const cw = this.cellW;
         const ch = this.cellH;
         this._patch(j, (g, x, y) => g.clearRect(x, y, cw, ch));
@@ -2618,6 +2748,23 @@
         if (!this.alive[j] || !this.art.glyph[j]) return;
         const cw = this.cellW;
         const ch = this.cellH;
+        const glyphs = ASCII_DAMAGE.BLOOD_GLYPHS;
+        if (glyphs && glyphs.length) {
+          // символ выбираем до _patch: он рисует на два канваса, и клетки не должны разойтись
+          const glyph = glyphs[(Math.random() * glyphs.length) | 0];
+          const font = `${this.art._font(cw, ch)}px ${ASCII_FONT_STACK}`;
+          this._patch(j, (g, x, y) => {
+            g.clearRect(x, y, cw, ch);
+            g.globalAlpha = alpha;
+            g.font = font;
+            g.textAlign = 'center';
+            g.textBaseline = 'middle';
+            g.fillStyle = colorCss;
+            g.fillText(glyph, x + cw / 2, y + ch / 2);
+            g.globalAlpha = 1;
+          });
+          return;
+        }
         this._patch(j, (g, x, y) => {
           g.globalAlpha = alpha;
           g.fillStyle = colorCss;
@@ -2636,6 +2783,34 @@
         for (let i = 0; i < body.length; i++) {
           const j = body[(start + i) % body.length];
           if (this.alive[j]) return j;
+        }
+        return -1;
+      }
+
+      // Живая клетка рядом с указанной: обходим кольца вокруг попадания, поэтому
+      // все куски одного удара лепятся в одном месте, а не по всей модели.
+      _nearAlive(center, radiusCells) {
+        const art = this.art;
+        const cols = art.cols;
+        const rows = art.rows;
+        const cx = center % cols;
+        const cy = (center / cols) | 0;
+        const maxR = Math.max(1, Math.round(radiusCells));
+        const hardR = Math.max(cols, rows);
+        for (let ring = 0; ring <= hardR; ring++) {
+          const span = ring === 0 ? 1 : ring * 8;
+          for (let i = 0; i < span; i++) {
+            const ang = (i / span) * Math.PI * 2;
+            const x = Math.round(cx + Math.cos(ang) * ring);
+            const y = Math.round(cy + Math.sin(ang) * ring);
+            if (x < 0 || x >= cols || y < 0 || y >= rows) continue;
+            const j = y * cols + x;
+            if (art.glyph[j] && this.alive[j]) {
+              // в пределах заданного разлёта берём первую попавшуюся, выше —
+              // только ближайшую, чтобы куски уползали от раны, а не прыгали по телу
+              if (ring <= maxR || Math.random() < 0.3) return j;
+            }
+          }
         }
         return -1;
       }
@@ -2678,10 +2853,112 @@
         return removed;
       }
 
+      // Обход клеток прямого разреза: для каждой клетки t — координата вдоль
+      // разреза, perp — расстояние поперёк. Берём только полосу |t|<=halfLen, perp<=reach.
+      _slashCells(cx, cy, angle, halfLen, reach, cb) {
+        const art = this.art;
+        const cols = art.cols;
+        const rows = art.rows;
+        const ca = Math.cos(angle);
+        const sa = Math.sin(angle);
+        const r = Math.ceil(halfLen + reach) + 1;
+        const x0 = Math.max(0, Math.floor(cx - r));
+        const x1 = Math.min(cols - 1, Math.ceil(cx + r));
+        const y0 = Math.max(0, Math.floor(cy - r));
+        const y1 = Math.min(rows - 1, Math.ceil(cy + r));
+        for (let y = y0; y <= y1; y++) {
+          for (let x = x0; x <= x1; x++) {
+            const dx = x - cx;
+            const dy = y - cy;
+            const t = dx * ca + dy * sa;
+            if (t < -halfLen || t > halfLen) continue;
+            const perp = Math.abs(-dx * sa + dy * ca);
+            if (perp > reach) continue;
+            cb(y * cols + x, t, perp);
+          }
+        }
+      }
+
+      // Сильный разрез: тонкая длинная рвань с дырой посередине и кровью вокруг.
+      // Полосу идём узлами шаг в полклетки — так она не рассыпается на отдельные
+      // ошмётки там, где тело тонкое или клетка уже выбита.
+      _slashCarve(center, area) {
+        const cfg = ASCII_DAMAGE;
+        const art = this.art;
+        const cols = art.cols;
+        const rows = art.rows;
+        const cx = center % cols;
+        const cy = (center / cols) | 0;
+        const angle = Math.random() * Math.PI * 2;
+        const ca = Math.cos(angle);
+        const sa = Math.sin(angle);
+        const width = Math.max(0.6, cfg.SLASH_WIDTH);
+        const maxHalf = Math.max(cfg.SLASH_MIN_LEN, cfg.SLASH_MAX_LEN_FRAC * Math.max(cols, rows));
+        const halfLen = Math.min(maxHalf, Math.max(cfg.SLASH_MIN_LEN, area / (4 * width)));
+        const reach = width + cfg.SLASH_BLOOD_RING;
+        const band = Math.ceil(reach);
+        const removed = [];
+        const edge = [];
+        const seen = new Set();
+        const grab = (x, y) => {
+          const j = y * cols + x;
+          if (seen.has(j)) return;
+          seen.add(j);
+          if (!art.glyph[j] || !this.alive[j]) return;
+          const perp = Math.abs(-(x - cx) * sa + (y - cy) * ca);
+          if (perp <= width) {
+            if (this._destroyCell(j)) removed.push(j);
+          } else {
+            edge.push(j);
+          }
+        };
+
+        for (let t = -halfLen; t <= halfLen; t += 0.5) {
+          const nx = Math.round(cx + ca * t);
+          const ny = Math.round(cy + sa * t);
+          if (nx < 0 || nx >= cols || ny < 0 || ny >= rows) continue;
+          for (let dy = -band; dy <= band; dy++) {
+            const y = ny + dy;
+            if (y < 0 || y >= rows) continue;
+            for (let dx = -band; dx <= band; dx++) {
+              const x = nx + dx;
+              if (x < 0 || x >= cols) continue;
+              grab(x, y);
+            }
+          }
+        }
+
+        this._bleed(edge, 0.75);
+        return removed;
+      }
+
+      // Слабый разрез: только тонкая кровавая полоса, без выбивания клеток.
+      _slashStain(cellBudget) {
+        const cfg = ASCII_DAMAGE;
+        const art = this.art;
+        const center = this._randomAlive();
+        if (center < 0) return;
+        const cols = art.cols;
+        const cx = center % cols;
+        const cy = (center / cols) | 0;
+        const angle = Math.random() * Math.PI * 2;
+        const maxHalf = Math.max(cfg.SLASH_MIN_LEN, cfg.SLASH_MAX_LEN_FRAC * Math.max(cols, art.rows));
+        const halfLen = Math.min(maxHalf, Math.max(cfg.SLASH_MIN_LEN, cellBudget / 2));
+        const line = [];
+
+        this._slashCells(cx, cy, angle, halfLen, cfg.SLASH_WIDTH + 0.4, (j, t, perp) => {
+          if (!this.alive[j]) return;
+          line.push(j);
+        });
+        this._bleed(line, cfg.STAIN_ALPHA[1]);
+      }
+
       _bleed(cells, maxAlpha) {
         const art = this.art;
         for (const j of cells) {
           if (!this.alive[j] || Math.random() > 0.72) continue;
+          // залита кровью — значит рядом настоящая рана, и капать должно именно с неё
+          this._addWound(j);
           const alpha = maxAlpha * (0.45 + Math.random() * 0.55);
           const roll = Math.random();
           const colorCss = roll < 0.3 ? art.bloodLight : (roll < 0.75 ? art.bloodCss : art.bloodDark);
@@ -2708,6 +2985,221 @@
         }
       }
 
+      // Рана — источник капель: помним клетку, но не раздуваем список бесконечно.
+      _addWound(j) {
+        const w = this.wounds;
+        w.push(j);
+        if (w.length > ASCII_DAMAGE.WOUND_MAX) w.shift();
+        if (this.woundFlag) this.woundFlag[j] = 1;
+      }
+
+      // Капля крови: сосулька из нескольких ASCII-символов, которая сочится с
+      // нижнего края раны, а не из её середины, и стекает вниз.
+      _spawnDrip() {
+        const cfg = ASCII_DAMAGE;
+        const art = this.art;
+        if (!this.wounds.length) return;
+        const cols = art.cols;
+        const rows = art.rows;
+        const cw = this.cellW;
+        const ch = this.cellH;
+        const j = this.wounds[(Math.random() * this.wounds.length) | 0];
+        const cxp = j % cols;
+        const cyp = (j / cols) | 0;
+        // спускаемся по колонке раны до её нижнего края — там капля и отрывается
+        const flag = this.woundFlag;
+        let bottom = cyp;
+        let viable = true;
+        if (flag) {
+          for (let y = cyp + 1; y < rows && y <= cyp + cfg.DRIP_EXIT_CAP; y++) {
+            if (!flag[y * cols + cxp]) break;
+            bottom = y;
+          }
+          // край раны так и не найден (потолок поиска или низ модели) — капать не с чего
+          if (bottom + 1 >= rows || flag[(bottom + 1) * cols + cxp]) viable = false;
+        }
+        if (!viable) return;
+        const heads = cfg.DRIP_HEADS;
+        const tails = cfg.DRIP_TAIL;
+        const head = heads[(Math.random() * heads.length) | 0];
+        const tail = tails[(Math.random() * tails.length) | 0];
+        const roll = Math.random();
+        const color = roll < 0.55 ? art.bloodCss : (roll < 0.85 ? art.bloodDark : art.bloodLight);
+        this.drips.push({
+          x: (cxp + 0.5) * cw + (Math.random() - 0.5) * cfg.DRIP_WANDER * cw,
+          y: (bottom + 1) * ch,
+          vx: (Math.random() - 0.5) * 8,
+          vy: 6 + Math.random() * 20,
+          age: 0,
+          life: cfg.DRIP_LIFE_MS * (0.7 + Math.random() * 0.6),
+          head,
+          tail,
+          color
+        });
+      }
+
+      // Эмиссия + отрисовка капель одним шагом; возвращает, есть ли анимация (busy для rAF).
+      _updateDrips(dt, ctx) {
+        const cfg = ASCII_DAMAGE;
+        if (cfg.DRIP_ENABLED && this.revealDone && this.wounds.length) {
+          this.dripTimer += dt * 1000;
+          const interval = Math.max(cfg.DRIP_MIN_INTERVAL_MS, cfg.DRIP_INTERVAL_MS - this.wounds.length * cfg.DRIP_WOUND_FACTOR);
+          while (this.dripTimer >= interval && this.drips.length < cfg.DRIP_MAX) {
+            this.dripTimer -= interval;
+            this._spawnDrip();
+          }
+          if (this.dripTimer > interval) this.dripTimer = interval;
+        }
+        if (!this.drips.length) return false;
+        const base = this.art._font(this.cellW, this.cellH);
+        const headFont = base * cfg.DRIP_SCALE;
+        const step = base * cfg.DRIP_TAIL_STEP;
+        const tailLen = Math.max(0, cfg.DRIP_TAIL_LEN | 0);
+        const bottom = this.canvas.height + headFont;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        for (let i = this.drips.length - 1; i >= 0; i--) {
+          const q = this.drips[i];
+          q.age += dt * 1000;
+          q.vy += cfg.DRIP_GRAVITY * dt;
+          q.x += q.vx * dt;
+          q.y += q.vy * dt;
+          if (q.age >= q.life || q.y > bottom) {
+            this.drips.splice(i, 1);
+            continue;
+          }
+          const fade = Math.max(0, Math.min(1, 1 - q.age / q.life));
+          ctx.fillStyle = q.color;
+          // хвост: тонкие символы над головой, чем выше — тем бледнее
+          for (let k = tailLen; k >= 1; k--) {
+            ctx.globalAlpha = Math.max(0, Math.min(1, fade * Math.pow(cfg.DRIP_TAIL_FADE, k)));
+            ctx.font = `${Math.round(base * cfg.DRIP_TAIL_SCALE * (1 - (k - 1) * 0.08))}px ${ASCII_FONT_STACK}`;
+            ctx.fillText(q.tail, Math.round(q.x), Math.round(q.y - k * step));
+          }
+          // голова: самый крупный и яркий символ капли
+          ctx.globalAlpha = fade;
+          ctx.font = `${Math.round(headFont)}px ${ASCII_FONT_STACK}`;
+          ctx.fillText(q.head, Math.round(q.x), Math.round(q.y));
+        }
+        ctx.globalAlpha = 1;
+        return true;
+      }
+
+      // Направление брызг: сторона атакующего, произвольный угол или во все стороны.
+      _resolveSpray(dir) {
+        if (dir && typeof dir === 'object') {
+          return {
+            radial: dir.radial === true,
+            angle: Number.isFinite(dir.angle) ? dir.angle : null,
+            spread: Number.isFinite(dir.spread) ? dir.spread : null
+          };
+        }
+        const named = {
+          left: Math.PI,
+          right: 0,
+          up: -Math.PI / 2,
+          down: Math.PI / 2
+        };
+        if (dir in named) return { radial: false, angle: named[dir], spread: null };
+        if (Number.isFinite(dir)) return { radial: false, angle: dir, spread: null };
+        return { radial: true, angle: null, spread: null };
+      }
+
+      // Брызги крови из раны: летят в сторону удара и оставляют на модели метки.
+      _spawnSplatter(cells, strength, options = {}) {
+        const cfg = ASCII_DAMAGE;
+        if (!cfg.SPLAT_ENABLED || !cfg.SPLAT_GLYPHS.length || !cells.length) return;
+        const dir = this._resolveSpray(options.splatDir !== undefined ? options.splatDir : cfg.SPLAT_DIR);
+        const spread = dir.spread !== null ? dir.spread : cfg.SPLAT_SPREAD;
+        const radial = dir.radial;
+        const base = radial ? null : dir.angle;
+        const art = this.art;
+        const cols = art.cols;
+        const glyphs = cfg.SPLAT_GLYPHS;
+        const speed = cfg.SPLAT_SPEED;
+        const count = Math.min(
+          cfg.SPLAT_COUNT_MAX,
+          Math.round(cfg.SPLAT_COUNT_MIN + strength * cfg.SPLAT_COUNT_STEP * 100)
+        );
+        const marks = [];
+        for (let i = 0; i < count; i++) {
+          const j = cells[(Math.random() * cells.length) | 0];
+          const cx = (j % cols) * this.cellW + this.cellW / 2;
+          const cy = ((j / cols) | 0) * this.cellH + this.cellH / 2;
+          // угол: radial — весь круг, иначе вокруг направления удара
+          const a = radial ? Math.random() * Math.PI * 2 : base + (Math.random() * 2 - 1) * spread;
+          const v = speed[0] + Math.random() * (speed[1] - speed[0]);
+          const roll = Math.random();
+          this.splatters.push({
+            x: cx,
+            y: cy,
+            vx: Math.cos(a) * v,
+            vy: Math.sin(a) * v * 0.8,
+            age: 0,
+            life: cfg.SPLAT_LIFE_MS * (0.6 + Math.random() * 0.7),
+            glyph: glyphs[(Math.random() * glyphs.length) | 0],
+            color: roll < 0.3 ? art.bloodLight : (roll < 0.75 ? art.bloodCss : art.bloodDark)
+          });
+          marks.push({ x: cx, y: cy, a: a });
+        }
+        // часть брызг оседает на модели короткими метками
+        if (cfg.SPLAT_MARKS) {
+          const take = Math.min(cfg.SPLAT_MARK_MAX, marks.length);
+          const maxDrift = Math.max(art.cols, art.rows) * this.cellW * 0.12;
+          for (let i = 0; i < take; i++) {
+            const m = marks[(Math.random() * marks.length) | 0];
+            const drift = this.cellW + Math.random() * maxDrift;
+            const j = this._cellAt(m.x + Math.cos(m.a) * drift, m.y + Math.sin(m.a) * drift);
+            if (j < 0) continue;
+            const alpha = cfg.SPLAT_MARK_ALPHA[0] + Math.random() * (cfg.SPLAT_MARK_ALPHA[1] - cfg.SPLAT_MARK_ALPHA[0]);
+            this._bloodCell(j, alpha, art.bloodDark);
+          }
+        }
+        // если таб был скрыт, кадры не шли — подрезаем хвост, чтобы не выстрелить залпом
+        if (this.splatters.length > cfg.SPLAT_MAX) this.splatters.splice(0, this.splatters.length - cfg.SPLAT_MAX);
+        asciiSchedule();
+      }
+
+      // Клетка под пиксельной координатой (или -1, если за пределами/пусто).
+      _cellAt(px, py) {
+        const art = this.art;
+        if (px < 0 || py < 0) return -1;
+        const x = Math.floor(px / this.cellW);
+        const y = Math.floor(py / this.cellH);
+        if (x < 0 || y < 0 || x >= art.cols || y >= art.rows) return -1;
+        const j = y * art.cols + x;
+        return art.glyph[j] ? j : -1;
+      }
+
+      _updateSplatter(dt, ctx) {
+        const cfg = ASCII_DAMAGE;
+        if (!this.splatters.length) return false;
+        const base = this.art._font(this.cellW, this.cellH);
+        const size = Math.max(1, Math.round(base * 0.8));
+        const font = `${size}px ${ASCII_FONT_STACK}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        for (let i = this.splatters.length - 1; i >= 0; i--) {
+          const q = this.splatters[i];
+          q.age += dt * 1000;
+          if (q.age >= q.life) {
+            this.splatters.splice(i, 1);
+            continue;
+          }
+          const damp = Math.pow(cfg.SPLAT_DRAG, dt * 60);
+          q.vx *= damp;
+          q.vy = q.vy * damp + cfg.SPLAT_GRAVITY * dt;
+          q.x += q.vx * dt;
+          q.y += q.vy * dt;
+          ctx.globalAlpha = Math.max(0, 1 - q.age / q.life);
+          ctx.fillStyle = q.color;
+          ctx.font = font;
+          ctx.fillText(q.glyph, Math.round(q.x), Math.round(q.y));
+        }
+        ctx.globalAlpha = 1;
+        return true;
+      }
+
       _stain(cellBudget) {
         const cfg = ASCII_DAMAGE;
         const art = this.art;
@@ -2727,8 +3219,11 @@
         this._bleed(splashed, cfg.STAIN_ALPHA[1]);
 
         let drops = 0;
+        // брызги летят рядом с раной: случайные точки по всей модели читаются
+        // как отдельные повреждения
+        const splash = radius * (1 + cfg.STAIN_SPLASH);
         while (drops < Math.max(2, (cellBudget / 3) | 0)) {
-          const j = this._randomAlive();
+          const j = this._nearAlive(center, splash);
           if (j < 0) break;
           this._bloodCell(j, cfg.STAIN_ALPHA[0] + Math.random() * 0.3, art.bloodDark);
           drops++;
@@ -2759,26 +3254,39 @@
         let removed = [];
         if (strength >= cfg.STRONG_RATIO && capacity > 4) {
           const area = Math.min(Math.round(strength * art.body.length * cfg.HOLE_AREA), Math.round(capacity));
-          const chunks = Math.max(1, Math.min(cfg.HOLE_CHUNKS_MAX, Math.round(area / cfg.HOLE_TARGET_CELLS)));
+          const slash = cfg.SLASH_ENABLED && Math.random() < cfg.SLASH_CHANCE;
+          // разрез — одна полоса на весь удар, дыра — несколько кусков
+          const chunks = slash
+            ? Math.max(1, cfg.SLASH_CHUNKS)
+            : Math.max(1, Math.min(cfg.HOLE_CHUNKS_MAX, Math.round(area / cfg.HOLE_TARGET_CELLS)));
           const per = Math.max(4, Math.round(area / chunks / cfg.HOLE_YIELD));
-          for (let i = 0; i < chunks; i++) {
-            const center = this._randomAlive();
-            if (center < 0) break;
-            removed = removed.concat(this._carve(center, per));
+          // одна точка попадания на удар: куски ставим рядом, иначе удар
+          // выглядит как несколько ран в разных местах тела
+          const center = this._randomAlive();
+          if (center >= 0) {
+            const spread = cfg.CHUNK_SPREAD * Math.max(art.cols, art.rows);
+            for (let i = 0; i < chunks; i++) {
+              const at = i === 0 ? center : this._nearAlive(center, spread);
+              if (at < 0) break;
+              removed = removed.concat(slash ? this._slashCarve(at, per) : this._carve(at, per));
+            }
           }
         } else {
           const count = Math.round(strength * art.body.length * cfg.HOLE_AREA * 2.5);
-          this._stain(Math.max(cfg.STAIN_CELLS_MIN, Math.min(cfg.STAIN_CELLS_MAX, count)));
+          const budget = Math.max(cfg.STAIN_CELLS_MIN, Math.min(cfg.STAIN_CELLS_MAX, count));
+          if (cfg.SLASH_ENABLED && Math.random() < cfg.SLASH_CHANCE) this._slashStain(budget);
+          else this._stain(budget);
         }
 
         if (options.debris !== false && removed.length) this._spawnDebris(removed);
+        if (removed.length) this._spawnSplatter(removed, strength, options);
         asciiSchedule();
       }
 
-      fatal() {
+      fatal(options = {}) {
         if (!ASCII_DAMAGE.ENABLED) return;
         if (!this.ready) {
-          this.queued.push({ fatal: true });
+          this.queued.push({ fatal: true, options });
           return;
         }
         const art = this.art;
@@ -2787,12 +3295,15 @@
         const chunks = ASCII_DAMAGE.HOLE_CHUNKS_MAX * 2;
         const per = Math.max(8, Math.round(target / chunks / ASCII_DAMAGE.HOLE_YIELD));
         let removed = [];
+        const center = this._randomAlive();
+        const spread = ASCII_DAMAGE.CHUNK_SPREAD * Math.max(art.cols, art.rows);
         for (let i = 0; i < chunks; i++) {
-          const center = this._randomAlive();
-          if (center < 0) break;
-          removed = removed.concat(this._carve(center, per));
+          const at = i === 0 ? center : this._nearAlive(center, spread);
+          if (at < 0) break;
+          removed = removed.concat(this._carve(at, per));
         }
         this._spawnDebris(removed);
+        this._spawnSplatter(removed, ASCII_DAMAGE.MAX_DESTROYED, options);
         asciiSchedule();
       }
 
@@ -2911,7 +3422,7 @@
     }
 
     function initSoundSetting() {
-      if (tg.CloudStorage && typeof tg.CloudStorage.getItem === 'function') {
+      if (tg?.CloudStorage && typeof tg.CloudStorage.getItem === 'function') {
         try {
           tg.CloudStorage.getItem(SOUND_STORAGE_KEY, (error, value) => {
             if (!error && value !== null && value !== undefined) {
@@ -2931,7 +3442,7 @@
     function saveSoundSetting() {
       const value = String(state.soundEnabled);
 
-      if (tg.CloudStorage && typeof tg.CloudStorage.setItem === 'function') {
+      if (tg?.CloudStorage && typeof tg.CloudStorage.setItem === 'function') {
         try {
           tg.CloudStorage.setItem(SOUND_STORAGE_KEY, value, (error) => {
             if (error) {
@@ -3646,7 +4157,7 @@
     }
 
     function beginBattle() {
-      if (!apiReady || !battle) return;
+      if (!battle || (!apiReady && !DEBUG_MODE)) return;
       state.sessionStartedAt = Date.now();
       gameLog("start", { battle_id: battle.id, game_mode: "slider", hp: state.enemyMaxHP });
       battleStartOverlay.classList.remove("show");
@@ -4279,6 +4790,87 @@
       }
     }
 
+    /* ========================= ДЕБАГ-РЕЖИМ (?debug=1) =========================
+       Подставной противник и локальный slider_config: бой идёт без сервера, а
+       кнопка листает спрайты — свои assets/{n}.json по порядку, затем defaults. */
+    const DEBUG_SPRITE_SCAN_MAX = 63;
+    const DEBUG_ENEMY = { monster_id: 9, monster_name: 'ДЕБАГ-МОНСТР', monster_hp: 300, is_boss: false, money_drop: 0, items_drop: [] };
+    const DEBUG_SLIDER_CONFIG = {
+      round_time_base_ms: 3000, round_time_decay_per_diff: 550, round_time_min_ms: 1350,
+      travel_time_base: 1400, travel_time_min: 500,
+      min_zone_width: 0.1, max_zone_width: 0.15, hit_tolerance: 0.03,
+      min_zone_left: 0.03, max_zone_left_bound: 0.94, zone_gap: 0.035,
+      critical_zone_width: 0.055, critical_min_left: 0.02, critical_max_left_bound: 0.96,
+      critical_gap: 0.025, critical_zone_chance: 0.35,
+      max_zones: 2, base_zones: 2, difficulty_zone_multiplier: 8, difficulty_zone_divisor: 3,
+      combo_travel_time_reduction: 15, combo_bonus_damage: 2,
+      damageYellow: 7, damageGreen: 24, damageCritical: 45, greenRatio: 0.2
+    };
+
+    let debugSpriteList = null;
+    let debugSpriteIdx = -1;
+
+    async function debugSpritePool() {
+      if (debugSpriteList) return debugSpriteList;
+      const checks = [];
+      for (let n = 0; n <= DEBUG_SPRITE_SCAN_MAX; n++) {
+        const url = `${ASCII_MONSTER_DIR}${n}.json`;
+        checks.push(asciiHas(url).then(ok => (ok ? url : null), () => null));
+      }
+      const own = (await Promise.all(checks)).filter(Boolean);
+      const pool = await loadAsciiPool().catch(() => []);
+      debugSpriteList = own.concat(pool);
+      return debugSpriteList;
+    }
+
+    async function debugCycleSprite() {
+      const list = await debugSpritePool();
+      if (!list.length) return;
+      debugSpriteIdx = (debugSpriteIdx + 1) % list.length;
+      const url = list[debugSpriteIdx];
+      const name = url.split('/').pop().replace(/\.json$/i, '');
+      document.getElementById('debug-sprite-btn').textContent = `${name} · ${debugSpriteIdx + 1}/${list.length}`;
+      try {
+        await monsterStage.load(url);
+        monsterStage.setShow(true);
+        monsterSpriteImg.hidden = true;
+        sliderMonster = monsterStage.canvas;
+      } catch (error) {
+        console.error('[debug] sprite switch failed:', error);
+      }
+    }
+
+    async function debugBoot() {
+      const enemy = DEBUG_ENEMY;
+
+      battle = { id: 'debug', seed: (Math.random() * 0xffffffff) >>> 0, slider_config: DEBUG_SLIDER_CONFIG };
+      battleSeed = battle.seed;
+      tg_data = { ...enemy, user: { user_name: 'ДЕБАГГЕР', energy: '∞' } };
+      sliderConfig = { ...DEBUG_SLIDER_CONFIG };
+      state.enemyMaxHP = enemy.monster_hp;
+      state.enemyHP = state.enemyMaxHP;
+      document.getElementById('enemy-label').innerText = enemy.monster_name;
+
+      setLoadingProgress(70);
+      await showMonsterAscii(tg_data);
+      setPlayerInfo();
+
+      document.getElementById('debug-label').hidden = false;
+      document.getElementById('debug-label').textContent = 'ДЕБАГ · ?debug=1';
+      const btn = document.getElementById('debug-sprite-btn');
+      btn.hidden = false;
+      btn.addEventListener('click', () => { void debugCycleSprite(); });
+
+      document.getElementById('battle-loading-screen').classList.remove('show');
+      document.getElementById('battle-loading-screen').classList.add('hidden');
+      document.getElementById('game').classList.remove('battle-awaiting');
+      document.getElementById('game').classList.add('battle-ready');
+
+      setLoadingProgress(100);
+      startGame();
+      await startDescriptionTypewriter();
+    }
+
     // ==================== EVENTS ====================
     function setupEventListeners() {
       const zone = document.getElementById("input-zone");
@@ -4308,13 +4900,13 @@
         resolveSliderHit(e);
       }, { passive: false });
       document.getElementById("start-battle-btn").addEventListener("click", beginBattle);
-      document.getElementById("end-btn").addEventListener("click", () => tg.close());
+      document.getElementById("end-btn").addEventListener("click", () => tg?.close());
       document.getElementById("retry-btn").addEventListener("click", () => void restartBattle());
       document.getElementById("next-btn").addEventListener("click", function () {
         void startNewBattle(this);
       });
-      document.getElementById("exit-btn").addEventListener("click", () => tg.close());
-      document.getElementById("no-battle-exit-btn").addEventListener("click", () => tg.close());
+      document.getElementById("exit-btn").addEventListener("click", () => tg?.close());
+      document.getElementById("no-battle-exit-btn").addEventListener("click", () => tg?.close());
       document.getElementById("no-battle-reload-btn").addEventListener("click", function () {
         void startNewBattle(this);
       });
@@ -4347,6 +4939,10 @@
 
     (async () => {
       await loadEnvConfig();
+      if (DEBUG_MODE) {
+        await debugBoot();
+        return;
+      }
       const loaded = await loadBattle();
       if (loaded) {
         await showLoadedBattleScreen();
@@ -4356,7 +4952,8 @@
     })();
 
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible") {
+      // в дебаге не перезагружаем: иначе возврат во вкладку стирает подобранный спрайт
+      if (document.visibilityState === "visible" && !DEBUG_MODE) {
         setLoadingProgress(50);
         window.location.reload();
       }
