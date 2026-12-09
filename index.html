@@ -127,6 +127,11 @@
       font-size: 10px;
     }
 
+    /* Рейд стоит не энергии, а часового кулдауна, поэтому в углу часы, а не ⚡ */
+    .player-header .ph-energy.raid::before {
+      content: '🕐';
+    }
+
     .pioneer-footer {
       position: absolute;
       bottom: 0;
@@ -286,6 +291,27 @@
       width: 100%;
       background: #e95732;
       transition: width .22s steps(8, end);
+    }
+
+    /* Полоса общего здоровья босса на итоговом экране рейда */
+    .raid-hp-bar {
+      height: 14px;
+      background: #17221c;
+      overflow: hidden;
+      border: 2px solid #f3e7bd;
+      box-shadow: 3px 3px 0 #07120d;
+      margin-bottom: 10px;
+    }
+
+    .raid-hp-fill {
+      height: 100%;
+      width: 100%;
+      background: #e95732;
+      transition: width .4s steps(10, end);
+    }
+
+    .raid-hp-fill.dead {
+      background: #6f7d55;
     }
 
     #combo {
@@ -1327,6 +1353,10 @@
       gap: 4px;
     }
 
+    .dossier-row[hidden] {
+      display: none;
+    }
+
     .dossier-label {
       color: #e95732;
       font-size: 9px;
@@ -1595,8 +1625,8 @@
 <body>
   <div id="battle-loading-screen" class="overlay show">
     <div class="loading-header">
-      <div class="battle-loading-title">ОХОТА</div>
-      <div class="battle-loading-subtitle">крепкая</div>
+      <div class="battle-loading-title mode-title">ОХОТА</div>
+      <div class="battle-loading-subtitle mode-subtitle">крепкая</div>
     </div>
 
     <div class="battle-loading-progress">
@@ -1613,8 +1643,8 @@
       <div class="ph-energy" id="nobattle-player-energy">—</div>
     </div>
 
-    <h1>НЕТ БИТВЫ</h1>
-    <div class="result">Активной битвы нет<br>Но ты можешь ее найти!</div>
+    <h1 id="nobattle-title">НЕТ БИТВЫ</h1>
+    <div class="result" id="nobattle-text">Активной битвы нет<br>Но ты можешь ее найти!</div>
 
     <div class="no-battle-actions">
       <button id="no-battle-reload-btn">Выследить (-1⚡️)</button>
@@ -1685,23 +1715,27 @@
       </button> -->
 
       <div class="loading-header">
-        <div class="battle-loading-title">ОХОТА</div>
-        <div class="battle-loading-subtitle">крепкая</div>
+        <div class="battle-loading-title mode-title">ОХОТА</div>
+        <div class="battle-loading-subtitle mode-subtitle">крепкая</div>
       </div>
 
       <div class="dossier-wrapper">
         <div class="dossier-pin"></div>
         <div id="monster-encounter-info" class="monster-encounter">
           <div class="encounter-content">
-            <div class="boss-title" id="dossier-boss"><span class="boss-warn">⚠</span>[БОСС]<span
+            <div class="boss-title" id="dossier-boss"><span class="boss-warn">⚠</span>[ALERT]<span
                 class="boss-warn">⚠</span></div>
             <div class="dossier-row">
-              <span class="dossier-label">[ИМЯ]:</span>
+              <span class="dossier-label" id="dossier-name-label">[ИМЯ]:</span>
               <span class="m-name" id="dossier-name"></span>
             </div>
             <div class="dossier-row">
               <span class="dossier-label">[ОПИСАНИЕ]:</span>
               <span class="m-desc" id="dossier-desc"></span>
+            </div>
+            <div class="dossier-row" id="dossier-raid-row" hidden>
+              <span class="dossier-label">[РЕЙД]:</span>
+              <span class="m-desc" id="dossier-raid-info"></span>
             </div>
           </div>
           <div class="encounter-actions">
@@ -1783,6 +1817,50 @@
 
     <div class="pioneer-footer">OOO «Пионерлагерь Ромашка»</div>
   </div>
+
+  <!-- Итог рейдовой попытки: ни «Победы», ни «Поражения» — только остаток
+       общего здоровья босса и вклад игрока. -->
+  <div id="raid-result" class="overlay">
+    <div class="player-header">
+      <div class="ph-name" id="raid-player-name">—</div>
+      <div class="ph-energy" id="raid-player-energy">—</div>
+    </div>
+
+    <h1 id="raid-result-title">РЕЙД</h1>
+
+    <div class="dossier-wrapper">
+      <div class="dossier-pin"></div>
+      <div class="monster-encounter reward-dossier">
+        <div class="encounter-content">
+          <div class="raid-hp-bar">
+            <div class="raid-hp-fill" id="raid-result-bar"></div>
+          </div>
+          <div class="dossier-row">
+            <span class="dossier-label">[БОСС]:</span>
+            <span class="m-name" id="raid-result-hp">—</span>
+          </div>
+          <div class="dossier-row">
+            <span class="dossier-label">[УРОН]:</span>
+            <span class="m-name" id="raid-result-damage">—</span>
+          </div>
+          <div class="dossier-row">
+            <span class="dossier-label">[РЕЙД]:</span>
+            <span class="m-desc" id="raid-result-stats">—</span>
+          </div>
+          <div class="dossier-row">
+            <span class="dossier-label">[ИТОГ]:</span>
+            <span class="m-desc" id="raid-result-verdict">—</span>
+          </div>
+        </div>
+
+        <div class="encounter-actions" style="flex-direction: column; align-items: stretch;">
+          <button id="raid-exit-btn">Выйти</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="pioneer-footer">OOO «Пионерлагерь Ромашка»</div>
+  </div>
   </div>
 
   <script>
@@ -1790,8 +1868,15 @@
     // противником, чтобы смотреть спрайты, урон и кровь.
     const DEBUG_MODE = Boolean(window.FIGHTING_DEBUG_BOOT);
     const tg = DEBUG_MODE ? null : (window.Telegram?.WebApp || null);
+
+    // Рейд открывает ту же миниигру охоты, поэтому режим приходит префиксом
+    // стартового параметра: "raid_<chat_id>" вместо "<chat_id>".
+    const RAID_START_PREFIX = "raid_";
+    const startParamRaw = tg?.initDataUnsafe?.start_param || "";
+    const RAID_MODE = startParamRaw.startsWith(RAID_START_PREFIX);
     const startParamChatId = (() => {
-      const parsed = Number.parseInt(tg?.initDataUnsafe?.start_param || "", 10);
+      const raw = RAID_MODE ? startParamRaw.slice(RAID_START_PREFIX.length) : startParamRaw;
+      const parsed = Number.parseInt(raw, 10);
       return Number.isSafeInteger(parsed) ? parsed : null;
     })();
     if (!DEBUG_MODE && tg) { tg.ready(); tg.expand(); }
@@ -1800,6 +1885,18 @@
 
     const initData = DEBUG_MODE ? "" : (tg?.initData || "");
     let battle = null, tg_data = {}, apiReady = false, battleSeed = 0, logFlushInFlight = false;
+
+    // Состояние общего босса: приходит с GET /raid и обновляется после каждой попытки.
+    let raidView = null;
+    // Итог последней попытки — то, что рисует уникальный финальный экран рейда.
+    let raidAttempt = null;
+    // Досье рейда до нажатия: попытка ещё не зарегистрирована, кнопка её создаёт.
+    let raidDossierPending = false;
+
+    // Лог боя и телеметрия у рейда и охоты общие, различаются только точки входа.
+    const API_PATHS = RAID_MODE
+      ? { state: "/raid", start: "/raid/start", finish: "/raid/finish" }
+      : { state: "/battle", start: "/battle/new", finish: "/battle/finish" };
 
     const loaderState = {
       current: 0,
@@ -1830,27 +1927,83 @@
       }
     }
 
+    function formatHHMM(totalSeconds) {
+      const s = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+      const hh = String(Math.floor(s / 3600)).padStart(2, "0");
+      const mm = String(Math.floor((s % 3600) / 60)).padStart(2, "0");
+      return `${hh}:${mm}`;
+    }
+
+    function formatNumber(value) {
+      const n = Math.max(0, Math.floor(Number(value) || 0));
+      return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+    }
+
+    // Досье рейда: строка состояния общего босса и имя с его иконкой.
+    function paintRaidDossier() {
+      fillRaidStateRow();
+
+      const nameEl = document.getElementById("dossier-name");
+      if (!nameEl) return;
+      // Имя берём из контекста попытки, если бой уже зарегистрирован: raidView описывает
+      // общего босса, и monster_name в нём не меняется весь рейд.
+      const name = (battle ? tg_data?.monster_name : raidView?.monster_name) || "босс";
+      nameEl.textContent = `${raidView?.utf8_icon || "👹"} ${name}`;
+    }
+
+    // Рейд стоит не энергию, а часовой кулдаун, поэтому в шапке вместо ⚡ таймер.
+    function raidCooldownLeft() {
+      const seconds = Number(raidView?.cooldown_seconds);
+      return Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : 0;
+    }
+
+    // Строка состояния общего босса внутри досье: рейд без неё — просто бой с монстром.
+    function fillRaidStateRow() {
+      const row = document.getElementById("dossier-raid-row");
+      const info = document.getElementById("dossier-raid-info");
+      if (!row || !info) return;
+
+      const run = raidView?.run;
+      if (!run || !run.is_open) {
+        row.hidden = true;
+        info.innerHTML = "";
+        return;
+      }
+
+      const players = run.participants ?? raidView?.participants ?? 0;
+      info.innerHTML =
+        `<b>${formatNumber(run.current_hp)} / ${formatNumber(run.max_hp)} HP</b> · ` +
+        `${players} ${pluralRu(players, "игрок", "игрока", "игроков")} · ` +
+        `до конца <b>${formatHHMM(run.seconds_left)}</b>`;
+      row.hidden = false;
+    }
+
     function setPlayerInfo() {
       const user_name = tg_data.user?.user_name || "";
       const user_custom_title = tg_data.user?.user_custom_title || "ПИОНЕР";
       const rawEnergy = tg_data.user?.energy;
       const energyNum = Number(rawEnergy);
       const energy = Number.isFinite(energyNum) ? energyNum : "—";
-      const isZeroEnergy = Number.isFinite(energyNum) && energyNum <= 0;
+      const cooldown = raidCooldownLeft();
+      const isZeroEnergy = RAID_MODE
+        ? cooldown > 0
+        : (Number.isFinite(energyNum) && energyNum <= 0);
 
       const nameIds = [
         "loading-player-name",
         "nobattle-player-name",
         "start-player-name",
         "gameover-player-name",
-        "victory-player-name"
+        "victory-player-name",
+        "raid-player-name"
       ];
       const energyIds = [
         "loading-player-energy",
         "nobattle-player-energy",
         "start-player-energy",
         "gameover-player-energy",
-        "victory-player-energy"
+        "victory-player-energy",
+        "raid-player-energy"
       ];
 
       nameIds.forEach(id => {
@@ -1862,7 +2015,11 @@
         const el = document.getElementById(id);
         if (!el) return;
 
-        el.innerHTML = `
+        el.classList.toggle("raid", RAID_MODE);
+        el.innerHTML = RAID_MODE ? `
+      <span class="energy-value">${cooldown > 0 ? formatHHMM(cooldown) : "готов"}</span>
+      ${cooldown > 0 ? '<span class="energy-warning">КУЛДАУН</span>' : ''}
+    ` : `
       <span class="energy-value">${energy}</span>
       ${isZeroEnergy ? '<span class="energy-warning">НЕТ ЭНЕРГИИ</span>' : ''}
     `;
@@ -1875,7 +2032,9 @@
     function updateEnergyState() {
       const rawEnergy = tg_data.user?.energy;
       const energyNum = Number(rawEnergy);
-      const noEnergy = !Number.isFinite(energyNum) || energyNum <= 0;
+      const noEnergy = RAID_MODE
+        ? raidCooldownLeft() > 0
+        : (!Number.isFinite(energyNum) || energyNum <= 0);
 
       const buttonsToDisable = [
         document.getElementById("no-battle-reload-btn"),
@@ -1886,7 +2045,7 @@
       buttonsToDisable.forEach(btn => {
         if (!btn) return;
         if (btn.dataset.processing === "true") return;
-        btn.disabled = noEnergy;
+        btn.disabled = noEnergy || Boolean(state.finishingPromise);
       });
     }
 
@@ -1904,7 +2063,16 @@
         headers: { "Content-Type": "application/json", "X-Init-Data": initData, ...(options.headers || {}) }
       });
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.detail || `HTTP ${response.status}`);
+      if (!response.ok) {
+        const detail = payload.detail;
+        const message = (detail && typeof detail === "object")
+          ? (detail.message || detail.code || `HTTP ${response.status}`)
+          : (detail || `HTTP ${response.status}`);
+        const error = new Error(message);
+        error.detail = detail;
+        error.status = response.status;
+        throw error;
+      }
       return payload;
     }
 
@@ -1960,10 +2128,82 @@
     }
 
     function showNoBattleScreen() {
+      if (RAID_MODE) { showRaidDossier(); return; }
       document.getElementById("game").classList.add("hidden");
       document.getElementById("battle-start").classList.remove("show");
       document.getElementById("no-battle").classList.add("show");
       document.getElementById("battle-loading-screen").classList.add("hidden");
+    }
+
+    function pluralRu(value, one, few, many) {
+      const n = Math.abs(Math.floor(Number(value) || 0));
+      const tail = n % 10, dozen = n % 100;
+      if (tail === 1 && dozen !== 11) return one;
+      if (tail >= 2 && tail <= 4 && (dozen < 10 || dozen >= 20)) return few;
+      return many;
+    }
+
+    // Досье рейда — единственный предбоевой экран: попытка ещё не зарегистрирована,
+    // поэтому кнопка не начинает бой, а создаёт его через /raid/start.
+    function showRaidDossier() {
+      const run = raidView?.run;
+      if (!run || !run.is_open) {
+        showNoRaidScreen();
+        return;
+      }
+
+      const cooldown = raidCooldownLeft();
+      const bossEl = document.getElementById("dossier-boss");
+      if (bossEl) bossEl.classList.add("visible");
+      paintRaidDossier();
+
+      const btn = document.getElementById("start-battle-btn");
+      if (btn) {
+        btn.dataset.processing = "false";
+        btn.disabled = cooldown > 0;
+        btn.textContent = cooldown > 0 ? `Атака через ${formatHHMM(cooldown)}` : "В АТАКУ!";
+      }
+      raidDossierPending = true;
+
+      document.getElementById("game").classList.remove("hidden", "battle-awaiting");
+      document.getElementById("game").classList.add("battle-ready");
+      document.getElementById("no-battle").classList.remove("show");
+      document.getElementById("battle-start").classList.add("show");
+      document.getElementById("battle-loading-screen").classList.add("hidden");
+
+      void typeDossierDescription(raidView?.monster_desc);
+    }
+
+    // Мёртвый или ещё не пришедший босс: в мини-апп идти не с чем, поэтому
+    // показываем штатный экран «нет битвы» с расписанием.
+    function showNoRaidScreen() {
+      const title = document.getElementById("nobattle-title");
+      const text = document.getElementById("nobattle-text");
+      const attackBtn = document.getElementById("no-battle-reload-btn");
+
+      if (title) title.textContent = "РЕЙДА НЕТ";
+      if (text) text.innerHTML = "Босс приходит в <b>пн, ср, пт в 14:00</b><br>и живёт ровно сутки";
+      if (attackBtn) attackBtn.hidden = true;
+
+      document.getElementById("game").classList.add("hidden");
+      document.getElementById("battle-start").classList.remove("show");
+      document.getElementById("no-battle").classList.add("show");
+      document.getElementById("battle-loading-screen").classList.add("hidden");
+    }
+
+    // Здоровье рейдового босса одно на всех, поэтому бар рисуем честно:
+    // знаменатель — полный запас рейда, числитель — остаток на момент входа.
+    // monster_hp здесь же — сколько игрок способен съесть за попытку.
+    function applyEnemyHP() {
+      const pool = Number(tg_data.monster_hp);
+      if (!Number.isFinite(pool) || pool <= 0) {
+        throw new Error("Invalid battle data: monster_hp");
+      }
+
+      const raidMax = Number(tg_data.raid_max_hp);
+      state.enemyStartHP = pool;
+      state.enemyMaxHP = (RAID_MODE && Number.isFinite(raidMax) && raidMax > 0) ? raidMax : pool;
+      state.enemyHP = pool;
     }
 
     function showLoadedBattleScreen() {
@@ -1982,11 +2222,14 @@
         setLoadingProgress(8);
         await new Promise(r => setTimeout(r, 50));
 
-        const payload = await apiRequest("/battle");
+        const payload = await apiRequest(API_PATHS.state);
         setLoadingProgress(42);
 
+        if (RAID_MODE) raidView = payload.raid || null;
+
         battle = payload.battle;
-        tg_data.user = payload.user;
+        const userData = payload.user;
+        tg_data.user = userData;
         setPlayerInfo()
 
         if (!battle) {
@@ -1995,6 +2238,7 @@
           return false;
         } else {
           tg_data = parseBattleData(battle.data);
+          tg_data.user = userData;
         }
 
         setLoadingProgress(58);
@@ -2007,15 +2251,10 @@
 
         setLoadingProgress(78);
 
-        if (!Number.isFinite(Number(tg_data.monster_hp)) || Number(tg_data.monster_hp) <= 0) {
-          throw new Error("Invalid battle data");
-        }
-
         tg_data.money_drop = tg_data.money_drop ?? 0;
         tg_data.items_drop = Array.isArray(tg_data.items_drop) ? tg_data.items_drop : [];
 
-        state.enemyMaxHP = Number(tg_data.monster_hp);
-        state.enemyHP = state.enemyMaxHP;
+        applyEnemyHP();
 
         document.getElementById("enemy-label").innerText = tg_data.monster_name || "Противник";
 
@@ -3376,7 +3615,7 @@
 
   <script>
     const state = {
-      playerHearts: 3, enemyHP: 0, enemyMaxHP: 0,
+      playerHearts: 3, enemyHP: 0, enemyMaxHP: 0, enemyStartHP: 0,
       isGameOver: false, isVictory: false,
       difficulty: 1, combo: 0, bestCombo: 0, crit_damage: 0,
       playerDamageTaken: 0,
@@ -3411,6 +3650,7 @@
     const gameOverOverlay = document.getElementById("game-over");
     const victoryOverlay = document.getElementById("victory");
     const battleStartOverlay = document.getElementById("battle-start");
+    const raidResultOverlay = document.getElementById("raid-result");
     const gameoverResult = document.getElementById("gameover-result");
     const victoryResult = document.getElementById("victory-result");
     const gameEl = document.getElementById("game");
@@ -3832,13 +4072,13 @@
       }
     }
 
-    async function startDescriptionTypewriter() {
-      const mDesc = tg_data.monster_desc || "[ДАННЫЕ УДАЛЕНЫ]";
+    async function typeDossierDescription(text) {
       const descEl = document.getElementById("dossier-desc");
+      if (descEl) await typewriterEffect(descEl, text || "[ДАННЫЕ УДАЛЕНЫ]", 25);
+    }
 
-      if (descEl) {
-        await typewriterEffect(descEl, mDesc, 25);
-      }
+    async function startDescriptionTypewriter() {
+      await typeDossierDescription(tg_data.monster_desc);
     }
 
     function deathFlash() {
@@ -4009,25 +4249,35 @@
       if (state.finished || !apiReady || !battle) return false;
       state.finished = true;
       telemetryRecord("battle_end", null, { result });
-      await stopTelemetry();
-      gameLog(result === "death" ? "death" : "victory", { enemy_hp: state.enemyHP, max_hp: state.enemyMaxHP });
-      await flushLogs(true);
       state.finishingPromise = (async () => {
         try {
-          const payload = await apiRequest("/battle/finish", {
+          await stopTelemetry();
+          gameLog(result === "death" ? "death" : "victory", { enemy_hp: state.enemyHP, max_hp: state.enemyMaxHP });
+          await flushLogs(true);
+          const payload = await apiRequest(API_PATHS.finish, {
             method: "POST",
             body: JSON.stringify({ result, logs: state.log })
           });
           state.logSent = state.log.length;
-          console.info("[battle] server validation:", payload.validation);
+          if (RAID_MODE) {
+            raidAttempt = payload.attempt || null;
+            if (payload.raid) raidView = payload.raid;
+            showRaidResult();
+          }
+          console.info("[battle] server validation:", payload.validation ?? payload.attempt);
           return Boolean(payload.reward_allowed || payload.validation?.valid);
         } catch (error) {
           console.error("[battle] finish failed", error);
+          if (RAID_MODE) {
+            document.getElementById("raid-result-verdict").textContent = "Не удалось подтвердить результат. Показан урон по данным боя.";
+          }
           return false;
         } finally {
           state.finishingPromise = null;
+          updateEnergyState();
         }
       })();
+      updateEnergyState();
       return state.finishingPromise;
     }
     window.addEventListener("pagehide", () => { flushLogs(true); });
@@ -4100,7 +4350,9 @@
     }
 
     // ==================== GAMEPLAY ====================
-    function startGame() {
+    // showDossier=false, когда досье игрок уже видел: рейдовая попытка регистрируется
+    // прямо с него и сразу уходит в бой.
+    function startGame(showDossier = true) {
       if (!sliderConfig || !sliderConfig.round_time_base_ms) {
         console.error("[game] Slider config not loaded, cannot start");
         return;
@@ -4108,6 +4360,7 @@
 
       startTelemetry();
       state.finished = false; state.finishingPromise = null;
+      raidAttempt = null;
       state.log = []; state.logSent = 0; state.nextSeq = 1; state.roundIndex = 0;
       logFlushInFlight = false;
 
@@ -4142,8 +4395,12 @@
         if (bossEl) bossEl.classList.toggle("visible", !!tg_data.is_boss);
       }
 
+      // Досье пересобирается под новый бой, поэтому и рейдовые цифры берём заново.
+      raidDossierPending = false;
+      if (RAID_MODE) paintRaidDossier();
+
       state.playerHearts = 3;
-      state.enemyHP = state.enemyMaxHP;
+      state.enemyHP = state.enemyStartHP;
       state.combo = 0; state.bestCombo = 0; state.crit_damage = 0;
       state.playerDamageTaken = 0;
       state.isGameOver = false; state.isVictory = false;
@@ -4152,7 +4409,8 @@
       stopSliderRound();
       gameOverOverlay.classList.remove("show");
       victoryOverlay.classList.remove("show");
-      battleStartOverlay.classList.add("show");
+      if (raidResultOverlay) raidResultOverlay.classList.remove("show");
+      battleStartOverlay.classList.toggle("show", showDossier);
       sliderGame.classList.add("visible");
     }
 
@@ -4526,7 +4784,9 @@
 
     function damageEnemy(amount) {
       state.enemyHP = Math.max(0, state.enemyHP - amount);
-      if (monsterStage.art) monsterStage.hit(state.enemyMaxHP > 0 ? amount / state.enemyMaxHP : 1);
+      // Интенсивность реакции спрайта считаем от запаса здоровья попытки, а не от
+      // знаменателя рейдового бара: иначе на 25000 HP попадание почти не видно.
+      if (monsterStage.art) monsterStage.hit(state.enemyStartHP > 0 ? amount / state.enemyStartHP : 1);
       updateEnemyHPDisplay();
       if (state.enemyHP <= 0) victory();
     }
@@ -4560,6 +4820,14 @@
 
       sliderMonster.classList.remove("death");
       sliderMonster.style.opacity = "0";
+
+      // Рейд не показывает ни «Победу», ни dossier с наградой: монеты и предмет
+      // придут в чат всем участникам после добития босса, а не за одну попытку.
+      if (RAID_MODE) {
+        showRaidResult();
+        void finishBattle("victory");
+        return;
+      }
 
       victoryOverlay.classList.add("show");
 
@@ -4627,12 +4895,102 @@
       finishBattle("victory").catch(err => console.error("[battle] finish failed", err));
     }
 
-    async function gameOver() {
+    function gameOver() {
       state.isGameOver = true; state.slider.active = false;
       if (state.slider.rafId) cancelAnimationFrame(state.slider.rafId);
-      await finishBattle("death");
-      gameoverResult.innerHTML = `ПОДРАНОК СБЕЖАЛ`;
-      gameOverOverlay.classList.add("show");
+      if (RAID_MODE) {
+        showRaidResult();
+      } else {
+        gameoverResult.textContent = "ПОДРАНОК СБЕЖАЛ";
+        gameOverOverlay.classList.add("show");
+      }
+      void finishBattle("death");
+    }
+
+    // Уникальный финал рейда: без «Победы» и «Поражения», только остаток общего
+    // здоровья босса и вклад игрока.
+    function showRaidResult() {
+      const pending = raidAttempt === null;
+      const localDamage = Math.max(0, state.enemyStartHP - state.enemyHP);
+      const attempt = raidAttempt || {
+        credited: localDamage,
+        remaining_hp: state.enemyHP,
+        max_hp: state.enemyMaxHP,
+        own_damage: Number(raidView?.own_damage ?? 0) + localDamage,
+        killed: state.enemyHP <= 0,
+      };
+      const run = raidView?.run;
+
+      const remaining = Number(attempt.remaining_hp ?? run?.current_hp ?? 0);
+      const maxHp = Number(attempt.max_hp ?? run?.max_hp ?? 0);
+      const killed = Boolean(attempt.killed || (run && run.is_killed));
+
+      const title = document.getElementById("raid-result-title");
+      const bar = document.getElementById("raid-result-bar");
+      const hpRow = document.getElementById("raid-result-hp");
+      const damageRow = document.getElementById("raid-result-damage");
+      const statsRow = document.getElementById("raid-result-stats");
+      const verdictRow = document.getElementById("raid-result-verdict");
+
+      if (title) title.textContent = killed ? "БОСС ПОВЕРЖЕН" : "РЕЙД";
+
+      const left = maxHp > 0 ? Math.max(0, Math.min(100, remaining / maxHp * 100)) : 0;
+      if (bar) {
+        bar.style.width = `${left}%`;
+        bar.classList.toggle("dead", killed);
+      }
+
+      if (hpRow) {
+        const icon = raidView?.utf8_icon || "👹";
+        hpRow.textContent = `${icon} ${formatNumber(killed ? 0 : remaining)} / ${formatNumber(maxHp)} HP`;
+      }
+
+      const credited = Number(attempt.credited ?? 0);
+      const overkill = Number(attempt.overkill ?? 0);
+      if (damageRow) {
+        damageRow.textContent = overkill > 0
+          ? `+${formatNumber(credited)} в зачёт (${formatNumber(overkill)} сверх)`
+          : `+${formatNumber(credited)}`;
+      }
+
+      if (statsRow) {
+        const parts = [
+          `твой урон за рейд: ${formatNumber(attempt.own_damage ?? raidView?.own_damage ?? 0)}`,
+          `участников: ${attempt.participants ?? raidView?.participants ?? 0}`,
+        ];
+        // Закрытый рейд обратного отсчёта не имеет — там секунды всегда нулевые.
+        const secondsLeft = attempt.closed
+          ? Number(attempt.seconds_left ?? 0)
+          : Number(attempt.seconds_left ?? run?.seconds_left ?? 0);
+        if (!killed && secondsLeft > 0) parts.push(`до конца: ${formatHHMM(secondsLeft)}`);
+        statsRow.textContent = parts.join(" · ");
+      }
+
+      if (verdictRow) {
+        if (pending) {
+          verdictRow.textContent = "Сохраняем результат. Урон и здоровье босса уточняются.";
+        } else if (attempt.rejected) {
+          verdictRow.textContent = "Урон не засчитан: сервер не принял бой.";
+        } else if (attempt.closed) {
+          verdictRow.textContent = killed
+            ? "Босса добили без тебя — награда уйдёт всем, кто по нему попадал."
+            : "Рейд закрыт до твоего удара — урон не засчитан.";
+        } else if (killed) {
+          const payout = attempt.payout;
+          verdictRow.textContent = payout
+            ? `Твоя доля: +${payout.money}💰${payout.item_title ? ` и ${payout.item_icon} ${payout.item_title}` : ""}.`
+            : "Добыча с босса уже летит в чат.";
+        } else if (attempt.healed) {
+          verdictRow.textContent = `Босс залатался на ${formatNumber(attempt.healed)} HP — больше не сможет.`;
+        } else {
+          verdictRow.textContent = "Босс ещё стоит. Следующая атака — через час.";
+        }
+      }
+
+      setPlayerInfo();
+      gameOverOverlay.classList.remove("show");
+      victoryOverlay.classList.remove("show");
+      if (raidResultOverlay) raidResultOverlay.classList.add("show");
     }
 
     async function startNewBattle(sourceBtn = null) {
@@ -4654,13 +5012,15 @@
         loaderState.target = 0;
         setLoadingProgress(10);
 
-        const payload = await apiRequest("/battle/new", {
+        const payload = await apiRequest(API_PATHS.start, {
           method: "POST",
           body: JSON.stringify(startParamChatId !== null ? { chat_id: startParamChatId } : {})
         });
         if (!payload.battle) throw new Error("No battle returned from API");
 
         setLoadingProgress(40);
+
+        if (RAID_MODE) raidView = payload.raid || raidView;
 
         battle = payload.battle;
         if (battle && "data" in battle) {
@@ -4671,15 +5031,10 @@
 
         setLoadingProgress(60);
 
-        if (!Number.isFinite(Number(tg_data.monster_hp)) || Number(tg_data.monster_hp) <= 0) {
-          throw new Error("Invalid battle data: monster_hp");
-        }
-
         tg_data.money_drop = tg_data.money_drop ?? 0;
         tg_data.items_drop = Array.isArray(tg_data.items_drop) ? tg_data.items_drop : [];
 
-        state.enemyMaxHP = Number(tg_data.monster_hp);
-        state.enemyHP = state.enemyMaxHP;
+        applyEnemyHP();
         state.crit_damage = 0;
         state.playerDamageTaken = 0;
         battleSeed = Number(battle.seed || 0) >>> 0;
@@ -4707,11 +5062,35 @@
 
         await new Promise(r => setTimeout(r, 250));
 
-        startGame();
-        await startDescriptionTypewriter();
+        // Рейд: досье игрок видел до удара, поэтому второй раз его не показываем.
+        if (RAID_MODE) {
+          startGame(false);
+          beginBattle();
+        } else {
+          startGame();
+          await startDescriptionTypewriter();
+        }
 
       } catch (error) {
         console.error("[battle] start new battle failed:", error);
+
+        const loadingScreen = document.getElementById("battle-loading-screen");
+        loadingScreen.classList.remove("show");
+
+        if (RAID_MODE) {
+          // Кулдаун и «рейда нет» — штатные ответы, а не ошибка: показываем их в досье.
+          const detail = error.detail || {};
+          if (detail.code === "cooldown" && Number.isFinite(Number(detail.cooldown_seconds))) {
+            raidView = { ...(raidView || {}), cooldown_seconds: Number(detail.cooldown_seconds) };
+          } else if (detail.code === "no_active_raid") {
+            raidView = { ...(raidView || {}), run: null };
+          }
+          setPlayerInfo();
+          setLoadingProgress(100);
+          loadingScreen.classList.add("hidden");
+          showRaidDossier();
+          return;
+        }
 
         const errorMsg = error.message || "";
         if (errorMsg.includes("Not enough energy") || errorMsg.includes("energy") || errorMsg.includes("409")) {
@@ -4719,9 +5098,6 @@
         } else {
           showNotification("НЕ УДАЛОСЬ НАЧАТЬ", "#ff3344", 0);
         }
-
-        const loadingScreen = document.getElementById("battle-loading-screen");
-        loadingScreen.classList.remove("show");
 
         if (battle && !state.isVictory && !state.isGameOver) {
           document.getElementById("victory").classList.add("show");
@@ -4756,8 +5132,7 @@
         tg_data.user = payload.user;
         setPlayerInfo();
 
-        state.enemyMaxHP = Number(tg_data.monster_hp);
-        state.enemyHP = state.enemyMaxHP;
+        applyEnemyHP();
         state.crit_damage = 0;
         state.playerDamageTaken = 0;
         battleSeed = Number(battle.seed || 0) >>> 0;
@@ -4848,6 +5223,7 @@
       tg_data = { ...enemy, user: { user_name: 'ДЕБАГГЕР', energy: '∞' } };
       sliderConfig = { ...DEBUG_SLIDER_CONFIG };
       state.enemyMaxHP = enemy.monster_hp;
+      state.enemyStartHP = state.enemyMaxHP;
       state.enemyHP = state.enemyMaxHP;
       document.getElementById('enemy-label').innerText = enemy.monster_name;
 
@@ -4899,13 +5275,18 @@
         if (e.repeat || !state.slider.active) return;
         resolveSliderHit(e);
       }, { passive: false });
-      document.getElementById("start-battle-btn").addEventListener("click", beginBattle);
+      document.getElementById("start-battle-btn").addEventListener("click", function () {
+        // Досье рейда показывается до /raid/start, поэтому его кнопка регистрирует попытку.
+        if (raidDossierPending) { void startNewBattle(this); return; }
+        beginBattle();
+      });
       document.getElementById("end-btn").addEventListener("click", () => tg?.close());
       document.getElementById("retry-btn").addEventListener("click", () => void restartBattle());
       document.getElementById("next-btn").addEventListener("click", function () {
         void startNewBattle(this);
       });
       document.getElementById("exit-btn").addEventListener("click", () => tg?.close());
+      document.getElementById("raid-exit-btn").addEventListener("click", () => tg?.close());
       document.getElementById("no-battle-exit-btn").addEventListener("click", () => tg?.close());
       document.getElementById("no-battle-reload-btn").addEventListener("click", function () {
         void startNewBattle(this);
@@ -4920,6 +5301,17 @@
       }
     }
 
+    // Рейд переодевает охоту: заголовки экранов и подпись кнопки старта боя.
+    function applyRaidChrome() {
+      if (!RAID_MODE) return;
+      document.querySelectorAll(".mode-title").forEach(el => { el.textContent = "РЕЙД"; });
+      document.querySelectorAll(".mode-subtitle").forEach(el => el.remove());
+      document.getElementById("dossier-name-label").textContent = "[НАЗВАНИЕ]:";
+      const startBtn = document.getElementById("start-battle-btn");
+      if (startBtn) startBtn.textContent = "В АТАКУ!";
+    }
+
+    applyRaidChrome();
     initAudio();
     if (state.audio) {
       state.audio.resume();
