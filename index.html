@@ -409,6 +409,10 @@
       animation: heartBreak .35s ease-out;
     }
 
+    .heart.healing {
+      animation: heartHeal .48s ease-out;
+    }
+
     .heart.last-heart:not(.lost) {
       animation: heartShake 0.45s infinite;
       filter:
@@ -466,6 +470,22 @@
 
       40% {
         transform: scale(1.5) rotate(-8deg);
+      }
+
+      100% {
+        transform: scale(1);
+      }
+    }
+
+    /* Только transform: filter на .heart уже занят пиксельной обводкой, ломать её
+       вспышкой не нужно. */
+    @keyframes heartHeal {
+      0% {
+        transform: scale(0.35) rotate(6deg);
+      }
+
+      55% {
+        transform: scale(1.4) rotate(-4deg);
       }
 
       100% {
@@ -591,10 +611,13 @@
       display: flex;
     }
 
+    /* Строка над полосой: подсказка раунда. min-height держит трек на месте,
+       когда текст переставляет на новую строку. */
     #slider-title {
+      min-height: 15px;
       text-align: center;
-      font-size: 11px;
-      letter-spacing: 3px;
+      font-size: 10px;
+      letter-spacing: 2px;
       font-weight: 900;
       color: #d6c997;
     }
@@ -626,15 +649,37 @@
     }
 
     .slider-zone.hit {
+      /* Зона гаснет в кадр удара: без перехода остаётся только разлёт искр. */
       opacity: 0 !important;
-      filter: grayscale(1) !important;
-      animation: none;
+      transition: none !important;
+      animation: none !important;
     }
 
     .slider-zone.critical {
       background: #ffb000;
       animation: zoneAppearCritical 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
       animation-delay: calc(var(--zone-index, 0) * 0.07s);
+    }
+
+    .slider-zone.heal {
+      background: #37d16b;
+      animation: zoneAppearHeal 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+      animation-delay: calc(var(--zone-index, 0) * 0.07s);
+    }
+
+    /* Крестик-аптечка: без него зелёная зона читается как обычная с широким ядром. */
+    .slider-zone.heal::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 16px;
+      height: 16px;
+      transform: translate(-50%, -50%);
+      background:
+        linear-gradient(#0e4b25, #0e4b25) center / 6px 16px no-repeat,
+        linear-gradient(#0e4b25, #0e4b25) center / 16px 6px no-repeat;
+      pointer-events: none;
     }
 
     .slider-zone .zone-green {
@@ -693,6 +738,50 @@
         opacity: 1;
         filter: brightness(1) drop-shadow(0 0 4px #ffb000);
       }
+    }
+
+    @keyframes zoneAppearHeal {
+      0% {
+        transform: scaleY(0.15) scaleX(0.4);
+        opacity: 0;
+        filter: brightness(3) drop-shadow(0 0 12px #37d16b);
+      }
+
+      30% {
+        opacity: 1;
+        filter: brightness(2.2) drop-shadow(0 0 18px #37d16b);
+      }
+
+      60% {
+        transform: scaleY(1.2) scaleX(1.05);
+        filter: brightness(1.5) drop-shadow(0 0 10px #37d16b);
+      }
+
+      100% {
+        transform: scale(1);
+        opacity: 1;
+        filter: brightness(1) drop-shadow(0 0 4px #37d16b);
+      }
+    }
+
+    /* Слой эффектов удара по зоне: искры живут над треком, но не внутри него,
+       иначе overflow:hidden срежет разлёт, а пересборка трека на новом раунде
+       убьёт анимацию на середине. */
+    #slider-fx {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 12;
+      overflow: visible;
+    }
+
+    .zone-spark {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      font-weight: 900;
+      line-height: 1;
+      pointer-events: none;
     }
 
     #slider-knob {
@@ -768,15 +857,6 @@
 
     #slider-timer-fill.warn {
       background: #e95732;
-    }
-
-    #slider-status {
-      min-height: 18px;
-      text-align: center;
-      color: #9eaf86;
-      font-size: 10px;
-      letter-spacing: 2px;
-      font-weight: 800;
     }
 
     #notification {
@@ -1666,7 +1746,6 @@
         <div id="enemy-hp-bar">
           <div id="enemy-hp-fill"></div>
         </div>
-        <div id="combo">COMBO <b id="combo-value">×0</b></div>
       </div>
     </div>
 
@@ -1676,14 +1755,15 @@
         <canvas id="slider-monster-ascii" class="monster-sprite" hidden></canvas>
       </div>
       <div id="slider-game">
-        <div id="slider-title"></div>
+        <div id="slider-title">НАЖМИТЕ ЧТОБЫ АТАКОВАТЬ</div>
         <div id="slider-track">
           <div id="slider-knob"></div>
         </div>
+        <div id="slider-fx"></div>
         <div id="slider-timer">
           <div id="slider-timer-fill"></div>
         </div>
-        <div id="slider-status">НАЖМИТЕ ЧТОБЫ АТАКОВАТЬ</div>
+        <div id="combo">COMBO <b id="combo-value">×0</b></div>
         <div id="hearts-section">
           <div class="heart" data-heart="0"><svg viewBox="0 0 10 8" fill="#e95732">
               <path
@@ -1723,8 +1803,8 @@
         <div class="dossier-pin"></div>
         <div id="monster-encounter-info" class="monster-encounter">
           <div class="encounter-content">
-            <div class="boss-title" id="dossier-boss"><span class="boss-warn">⚠</span>[ALERT]<span
-                class="boss-warn">⚠</span></div>
+            <div class="boss-title" id="dossier-boss"><span class="boss-warn">⚠</span><span
+                id="dossier-boss-label">[ALERT]</span><span class="boss-warn">⚠</span></div>
             <div class="dossier-row">
               <span class="dossier-label" id="dossier-name-label">[ИМЯ]:</span>
               <span class="m-name" id="dossier-name"></span>
@@ -1890,6 +1970,10 @@
     let raidView = null;
     // Итог последней попытки — то, что рисует уникальный финальный экран рейда.
     let raidAttempt = null;
+
+    // Подпись в шапке досье: рейд — общая тревога, босс охоты — своё слово.
+    const BOSS_LABEL_RAID = "[ALERT]";
+    const BOSS_LABEL_HUNT = "[БОСС]";
     // Досье рейда до нажатия: попытка ещё не зарегистрирована, кнопка её создаёт.
     let raidDossierPending = false;
 
@@ -2154,6 +2238,8 @@
 
       const cooldown = raidCooldownLeft();
       const bossEl = document.getElementById("dossier-boss");
+      const bossLabelEl = document.getElementById("dossier-boss-label");
+      if (bossLabelEl) bossLabelEl.textContent = BOSS_LABEL_RAID;
       if (bossEl) bossEl.classList.add("visible");
       paintRaidDossier();
 
@@ -3628,7 +3714,8 @@
       slider: {
         zones: [], position: 0, active: false,
         roundStart: 0, roundStartUnix: 0, rafId: null,
-        hiddenAtPerf: 0, hiddenAtUnix: 0, bonusMs: 0
+        hiddenAtPerf: 0, hiddenAtUnix: 0, bonusMs: 0,
+        holds: [], frozenMs: 0, nextRoundTimer: 0
       },
       log: [], logSent: 0, sessionStartedAt: 0,
       finished: false, finishingPromise: null, nextSeq: 1, roundIndex: 0,
@@ -3640,8 +3727,9 @@
 
     const sliderGame = document.getElementById("slider-game");
     const sliderTrack = document.getElementById("slider-track");
+    const sliderFx = document.getElementById("slider-fx");
     const sliderTimerFill = document.getElementById("slider-timer-fill");
-    const sliderStatus = document.getElementById("slider-status");
+    const sliderTitle = document.getElementById("slider-title");
     const sliderKnob = document.getElementById("slider-knob");
     let sliderMonster = document.getElementById("slider-monster");
     const enemyHPFill = document.getElementById("enemy-hp-fill");
@@ -3812,6 +3900,28 @@
 
         haptic(8);
       }
+    }
+
+    // Лечение: короткий восходящий двухнотный "blip" — мягче крита, чтобы ухо
+    // различало возврат сердца даже без визуала.
+    function healSound() {
+      if (!state.audio || !state.soundEnabled) return;
+      const now = state.audio.currentTime;
+      const notes = [{ freq: 660, at: 0 }, { freq: 990, at: 0.07 }];
+
+      notes.forEach(({ freq, at }) => {
+        const osc = state.audio.createOscillator();
+        const gain = state.audio.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq, now + at);
+        gain.gain.setValueAtTime(0.0001, now + at);
+        gain.gain.exponentialRampToValueAtTime(0.07, now + at + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + at + 0.14);
+        osc.connect(gain); gain.connect(state.audio.destination);
+        osc.start(now + at); osc.stop(now + at + 0.16);
+      });
+
+      haptic([10, 40, 10]);
     }
 
     function victorySound() {
@@ -4394,6 +4504,10 @@
 
         if (nameEl) nameEl.textContent = mName;
         if (descEl) descEl.textContent = '';
+        // Рейд проходит этот же пересбор досье, поэтому подпись берётся по режиму,
+        // а не по флагу босса: в рейде всегда [ALERT].
+        const bossLabelEl = document.getElementById("dossier-boss-label");
+        if (bossLabelEl) bossLabelEl.textContent = RAID_MODE ? BOSS_LABEL_RAID : BOSS_LABEL_HUNT;
         if (bossEl) bossEl.classList.toggle("visible", !!tg_data.is_boss);
       }
 
@@ -4405,6 +4519,7 @@
       state.enemyHP = state.enemyStartHP;
       state.combo = 0; state.bestCombo = 0; state.crit_damage = 0;
       state.speedGain = 0; state.slider.bonusMs = 0;
+      resetSliderHolds();
       state.playerDamageTaken = 0;
       state.isGameOver = false; state.isVictory = false;
       state.slider.active = false; state.slider.zones = [];
@@ -4420,7 +4535,7 @@
     function beginBattle() {
       if (!battle || (!apiReady && !DEBUG_MODE)) return;
       state.sessionStartedAt = Date.now();
-      gameLog("start", { battle_id: battle.id, game_mode: "slider", hp: state.enemyMaxHP });
+      gameLog("start", { battle_id: battle.id, game_mode: "slider", hp: state.enemyMaxHP, heal_zones: healZonesOn() });
       battleStartOverlay.classList.remove("show");
 
       sliderMonster.style.opacity = "0.7";
@@ -4446,15 +4561,21 @@
       state.slider.active = false;
       if (state.slider.rafId) cancelAnimationFrame(state.slider.rafId);
       state.slider.rafId = null;
+      if (state.slider.nextRoundTimer) {
+        clearTimeout(state.slider.nextRoundTimer);
+        state.slider.nextRoundTimer = 0;
+      }
       state.slider.zones = [];
       state.slider.movementParams = null;
       state.slider._timeOffset = 0;
       state.slider._prevDirection = 1;
-      sliderTrack.querySelectorAll(".slider-zone").forEach(el => el.remove());
+      resetSliderHolds();
+      sliderTrack.querySelectorAll(":scope > .slider-zone").forEach(el => el.remove());
+      if (sliderFx) sliderFx.innerHTML = "";
       if (!sliderKnob.isConnected) sliderTrack.appendChild(sliderKnob);
       sliderTimerFill.style.width = "100%";
       sliderTimerFill.classList.remove("warn");
-      sliderStatus.textContent = "ТАП ДЛЯ АТАКИ";
+      sliderTitle.textContent = "";
     }
 
     function freezeSliderTimer() {
@@ -4492,6 +4613,157 @@
       };
     }
 
+    function sliderTravelTimeMs() {
+      return Math.max(
+        sliderConfig.travel_time_min,
+        (sliderConfig.travel_time_base - state.speedGain * sliderConfig.combo_travel_time_reduction) / state.difficulty
+      );
+    }
+
+    // Залипание считается от времени прохода: спокойный бег забирает базу целиком,
+    // разогнанный — только минимум. hit_stop_base_ms = 0 выключает эффект.
+    function sliderHoldMs(travelTime) {
+      const base = sliderConfig.hit_stop_base_ms || 0;
+      if (base <= 0) return 0;
+      const span = sliderConfig.travel_time_base || travelTime;
+      const ratio = Math.min(1, travelTime / span);
+      return Math.max(sliderConfig.hit_stop_min_ms || 0, base * ratio);
+    }
+
+    // Реальные миллисекунды, съеденные залипаниями с начала раунда. Часы раунда при
+    // этом не двигаются, поэтому серверный пересчёт по тому же списку совпадает.
+    function sliderHoldCredit(usePerf, now) {
+      const holds = state.slider.holds;
+      for (let i = holds.length - 1; i >= 0; i--) {
+        const start = usePerf ? holds[i].startPerf : holds[i].startUnix;
+        if (now - start >= holds[i].dur) {
+          state.slider.frozenMs += holds[i].dur;
+          holds.splice(i, 1);
+        }
+      }
+      let credit = state.slider.frozenMs;
+      for (let i = 0; i < holds.length; i++) {
+        const start = usePerf ? holds[i].startPerf : holds[i].startUnix;
+        credit += Math.max(0, Math.min(holds[i].dur, now - start));
+      }
+      return credit;
+    }
+
+    function startSliderHold(ms) {
+      if (!(ms > 0)) return;
+      state.slider.holds.push({ dur: ms, startPerf: performance.now(), startUnix: Date.now() });
+    }
+
+    function resetSliderHolds() {
+      state.slider.holds = [];
+      state.slider.frozenMs = 0;
+    }
+
+    // Разрушение зоны: она гаснет в кадр удара, а от неё разлетаются ASCII-искры —
+    // по мотивам брызг крови монстра (radial-разлёт и дуга с гравитацией).
+    // COUNT/CRIT_COUNT/HEAL_COUNT = 0 выключает эффект, зона при этом всё равно исчезает.
+    const ZONE_SPARK_FX = {
+      COUNT: 9,                 // искр от обычной зоны
+      CRIT_COUNT: 14,           // искр от крит-зоны
+      HEAL_COUNT: 14,           // искр от зоны лечения
+      MAX: 60,                  // потолок живых искр в слое, чтобы залп не разрастался
+      GLYPHS: ['*', '+', 'x', '~', ':', ';', '.', '`', "'"],
+      HEAL_GLYPHS: ['♥', '+', '*', '♥', '♥'],
+      COLORS: ['#fff3c4', '#ffd257', '#ffb000', '#e6761c', '#98c94e'],
+      CRIT_COLORS: ['#fff8dc', '#ffdd6a', '#ffb000', '#ff6a00', '#ff3b1f'],
+      HEAL_COLORS: ['#eaffea', '#9ef09a', '#37d16b', '#1f9e52', '#f3e7bd'],
+      SIZE_PX: [11, 19],        // размер символа
+      CRIT_SIZE_PX: [15, 25],
+      SPEED_PX: [90, 260],      // начальная скорость разлёта, px/с
+      LIFE_MS: [180, 300],      // время жизни искры
+      GRAVITY: 480,             // дуга вниз, px/с²
+      DRAG: 0.88,               // торможение за секунду
+      VY_K: 0.85,               // вертикальная составляющая разлёта
+      SEGMENTS: 5,              // отрезков дуги: больше — плавнее, дороже
+      GLOW_PX: 0,               // свечение искры — самое дорогое на телефоне; 0 = без него
+      SCALE_END: 0.45           // во сколько раз схлопывается символ к концу
+    };
+
+    // Путь одной искры: интегральных кадров немного, дуга собирается шагом
+    // SEGMENTS, а дальше её разгоняет и гасит сам браузер.
+    function sparkPath(cfg, angle, speed, lifeMs) {
+      const step = (lifeMs / 1000) / Math.max(1, cfg.SEGMENTS);
+      const damp = Math.pow(cfg.DRAG, step);
+      let x = 0;
+      let y = 0;
+      let vx = Math.cos(angle) * speed;
+      let vy = Math.sin(angle) * speed * cfg.VY_K;
+      // Все кадры пишут translate в одной форме (calc(-50% + px)), иначе браузер
+      // не может интерполировать проценты с пикселями и меняет их дискретно.
+      const frames = [{ transform: "translate(calc(-50% + 0px), calc(-50% + 0px)) scale(1)", opacity: 1, offset: 0 }];
+      for (let k = 1; k <= cfg.SEGMENTS; k++) {
+        vx *= damp;
+        vy = vy * damp + cfg.GRAVITY * step;
+        x += vx * step;
+        y += vy * step;
+        const p = k / cfg.SEGMENTS;
+        frames.push({
+          transform: `translate(calc(-50% + ${Math.round(x)}px), calc(-50% + ${Math.round(y)}px)) scale(${(1 - p * (1 - cfg.SCALE_END)).toFixed(2)})`,
+          opacity: p >= 1 ? 0 : (p < 0.4 ? 1 : +(1 - (p - 0.4) / 0.6).toFixed(2)),
+          offset: p
+        });
+      }
+      return frames;
+    }
+
+    // kind = "normal" | "critical" | "heal": лечебная сыплет сердцами, чтобы возврат
+    // сердца читался даже боковым зрением на быстром беге бегунка.
+    function shatterZone(zoneIndex, kind) {
+      const el = sliderTrack.querySelector(`[data-zone="${zoneIndex}"]`);
+      if (!el || !sliderFx || typeof sliderFx.animate !== "function") return;
+      const cfg = ZONE_SPARK_FX;
+      const big = kind === "critical" || kind === "heal";
+      const sparkCount = kind === "heal" ? cfg.HEAL_COUNT : kind === "critical" ? cfg.CRIT_COUNT : cfg.COUNT;
+      const count = Math.min(sparkCount, cfg.MAX - sliderFx.childElementCount);
+      if (!(count > 0)) return;
+
+      // Трек обрезан overflow:hidden, поэтому координаты искр считаем от слоя
+      // поверх трека: разлёт выходит за границы полосы и успевает доиграть.
+      const host = sliderFx.getBoundingClientRect();
+      const box = el.getBoundingClientRect();
+      const glyphs = kind === "heal" ? cfg.HEAL_GLYPHS : cfg.GLYPHS;
+      const colors = kind === "heal" ? cfg.HEAL_COLORS : kind === "critical" ? cfg.CRIT_COLORS : cfg.COLORS;
+      const sizes = big ? cfg.CRIT_SIZE_PX : cfg.SIZE_PX;
+
+      for (let i = 0; i < count; i++) {
+        const span = document.createElement("span");
+        span.className = "zone-spark";
+        span.textContent = glyphs[(Math.random() * glyphs.length) | 0];
+        span.style.left = (box.left - host.left + Math.random() * box.width) + "px";
+        span.style.top = (box.top - host.top + Math.random() * box.height) + "px";
+        span.style.fontSize = Math.round(sizes[0] + Math.random() * (sizes[1] - sizes[0])) + "px";
+        const color = colors[(Math.random() * colors.length) | 0];
+        span.style.color = color;
+        if (cfg.GLOW_PX > 0) span.style.textShadow = `0 0 ${cfg.GLOW_PX}px ${color}`;
+        sliderFx.appendChild(span);
+
+        const life = cfg.LIFE_MS[0] + Math.random() * (cfg.LIFE_MS[1] - cfg.LIFE_MS[0]);
+        const speed = cfg.SPEED_PX[0] + Math.random() * (cfg.SPEED_PX[1] - cfg.SPEED_PX[0]);
+        const anim = span.animate(sparkPath(cfg, Math.random() * Math.PI * 2, speed, life), {
+          duration: Math.round(life),
+          easing: "linear",
+          fill: "forwards"
+        });
+        anim.onfinish = () => span.remove();
+        // На скрытой вкладке браузер не обновляет кадры, и finish не приходит:
+        // таймер страхует слой от застывших искр, когда игрок вернётся в бой.
+        setTimeout(() => span.remove(), life + 120);
+      }
+    }
+
+    function scheduleNextRound(delayMs) {
+      if (state.slider.nextRoundTimer) clearTimeout(state.slider.nextRoundTimer);
+      state.slider.nextRoundTimer = setTimeout(() => {
+        state.slider.nextRoundTimer = 0;
+        if (!state.isGameOver && !state.isVictory) startSliderRound();
+      }, Math.max(0, delayMs));
+    }
+
     function seededRandom(seed) {
       let x = seed >>> 0;
       return function () {
@@ -4501,6 +4773,16 @@
         x >>>= 0;
         return x / 4294967296;
       };
+    }
+
+    function maxHearts() {
+      return sliderConfig.max_hearts || 3;
+    }
+
+    // Механика включена, только если сервер прислал ненулевой шанс: старый сервер не
+    // ждёт лишнего броска в потоке зон, а новый сервер смотрит на маркер в start-логе.
+    function healZonesOn() {
+      return (sliderConfig.heal_zone_chance || 0) > 0;
     }
 
     function makeSliderZones() {
@@ -4513,23 +4795,26 @@
       while (zones.length < count && attempts++ < 500) {
         const width = sliderConfig.min_zone_width + rng() * (sliderConfig.max_zone_width - sliderConfig.min_zone_width);
         const left = sliderConfig.min_zone_left + rng() * (sliderConfig.max_zone_left_bound - width);
-        const candidate = { left, right: left + width, width, hit: false, required: true, critical: false };
+        const candidate = { left, right: left + width, width, hit: false, required: true, critical: false, heal: false };
         if (zones.every(z => candidate.right + sliderConfig.zone_gap < z.left || candidate.left - sliderConfig.zone_gap > z.right)) {
           zones.push(candidate);
         }
       }
 
-      let critical = null;
+      let special = null;
       if (rng() < (sliderConfig.critical_zone_chance || 0.35)) {
-        for (let i = 0; i < 500 && !critical; i++) {
+        // Бросок лечения идёт до расстановки зоны и сдвигает весь дальнейший поток rng():
+        // сервер повторяет его в том же порядке и при том же числе сердец.
+        const heal = healZonesOn() && state.playerHearts < maxHearts() && rng() < sliderConfig.heal_zone_chance;
+        for (let i = 0; i < 500 && !special; i++) {
           const width = sliderConfig.critical_zone_width;
           const left = sliderConfig.critical_min_left + rng() * (sliderConfig.critical_max_left_bound - width);
-          const candidate = { left, right: left + width, width, hit: false, required: false, critical: true };
+          const candidate = { left, right: left + width, width, hit: false, required: false, critical: !heal, heal };
           if (zones.every(z => candidate.right + sliderConfig.critical_gap < z.left || candidate.left - sliderConfig.critical_gap > z.right)) {
-            critical = candidate;
+            special = candidate;
           }
         }
-        if (critical) zones.push(critical);
+        if (special) zones.push(special);
       }
 
       zones.sort((a, b) => a.left - b.left);
@@ -4537,7 +4822,7 @@
     }
 
     function renderSliderZones() {
-      const oldZones = sliderTrack.querySelectorAll(".slider-zone");
+      const oldZones = sliderTrack.querySelectorAll(":scope > .slider-zone");
       for (let i = 0; i < oldZones.length; i++) {
         oldZones[i].remove();
       }
@@ -4545,13 +4830,13 @@
       const fragment = document.createDocumentFragment();
       state.slider.zones.forEach((z, i) => {
         const el = document.createElement("div");
-        el.className = "slider-zone" + (z.critical ? " critical" : "");
+        el.className = "slider-zone" + (z.critical ? " critical" : "") + (z.heal ? " heal" : "");
         el.dataset.zone = i;
         el.style.left = (z.left * 100) + "%";
         el.style.width = (z.width * 100) + "%";
         el.style.setProperty('--zone-index', i);
 
-        if (!z.critical) {
+        if (!z.critical && !z.heal) {
           const green = document.createElement("div");
           green.className = "zone-green";
           el.appendChild(green);
@@ -4570,16 +4855,21 @@
 
     function startSliderRound() {
       if (state.isGameOver || state.isVictory) return;
+      if (state.slider.nextRoundTimer) {
+        clearTimeout(state.slider.nextRoundTimer);
+        state.slider.nextRoundTimer = 0;
+      }
       state.roundIndex++;
       state.slider.zones = makeSliderZones();
       const roundStartUnix = Date.now();
       state.slider.hiddenAtPerf = 0;
       state.slider.hiddenAtUnix = 0;
       state.slider.bonusMs = 0;
+      resetSliderHolds();
 
       gameLog("round", {
         round: state.roundIndex,
-        zones: state.slider.zones.map(z => ({ left: z.left, right: z.right, critical: z.critical, required: z.required })),
+        zones: state.slider.zones.map(z => ({ left: z.left, right: z.right, critical: z.critical, required: z.required, heal: z.heal })),
         difficulty: state.difficulty,
         round_start: roundStartUnix,
       });
@@ -4587,10 +4877,7 @@
       const currentPos = state.slider.position;
       const currentDirection = state.slider._prevDirection || 1;
 
-      const travelTime = Math.max(
-        sliderConfig.travel_time_min,
-        (sliderConfig.travel_time_base - state.speedGain * sliderConfig.combo_travel_time_reduction) / state.difficulty
-      );
+      const travelTime = sliderTravelTimeMs();
 
       const offset = currentDirection === 1
         ? currentPos * travelTime
@@ -4604,8 +4891,6 @@
       state.slider.active = true;
 
       renderSliderZones();
-      const requiredCount = state.slider.zones.filter(z => z.required).length;
-      sliderStatus.textContent = `ПОПАДИ ${requiredCount} • РЫЖИЕ = КРИТ!`;
 
       sliderTimerFill.style.width = "100%";
       sliderTimerFill.classList.remove("warn");
@@ -4629,14 +4914,11 @@
           return;
         }
 
-        const elapsedPerf = now - roundStartPerf;
+        const elapsedPerf = Math.max(0, now - roundStartPerf - sliderHoldCredit(true, now));
         const left = Math.max(0, total - elapsedPerf + state.slider.bonusMs);
         const ratio = Math.min(1, left / total);
 
-        const travelTime = Math.max(
-          sliderConfig.travel_time_min,
-          (sliderConfig.travel_time_base - state.speedGain * sliderConfig.combo_travel_time_reduction) / state.difficulty
-        );
+        const travelTime = sliderTravelTimeMs();
 
         const totalCycle = travelTime * 2;
         const elapsedWithOffset = elapsedPerf + timeOffset;
@@ -4664,7 +4946,6 @@
           state.slider.active = false;
           state.slider.rafId = null;
           sliderTimerFill.style.width = "0%";
-          sliderStatus.textContent = "ОПОЗДАЛ";
           gameLog("damage", { reason: "timeout" });
           state.combo = 0; updateCombo();
           showNotification("ОПОЗДАЛ!", "#ff3344", 0);
@@ -4693,13 +4974,10 @@
       const inputTrusted = input && tapInputAge <= 1500 ? input.trusted : null;
 
       const nowUnix = Date.now();
-      const elapsedUnix = nowUnix - state.slider.roundStartUnix;
+      const elapsedUnix = Math.max(0, nowUnix - state.slider.roundStartUnix - sliderHoldCredit(false, nowUnix));
       const timeOffset = state.slider._timeOffset || 0;
 
-      const travelTime = Math.max(
-        sliderConfig.travel_time_min,
-        (sliderConfig.travel_time_base - state.speedGain * sliderConfig.combo_travel_time_reduction) / state.difficulty
-      );
+      const travelTime = sliderTravelTimeMs();
 
       const totalCycle = travelTime * 2;
       const elapsedWithOffset = elapsedUnix + timeOffset;
@@ -4734,41 +5012,52 @@
       const z = state.slider.zones[zoneIndex];
       z.hit = true;
       sliderTrack.querySelector(`[data-zone="${zoneIndex}"]`)?.classList.add("hit");
+      shatterZone(zoneIndex, z.heal ? "heal" : z.critical ? "critical" : "normal");
+      const holdMs = sliderHoldMs(travelTime);
+      bounceKnob();
 
-      if (z.critical) {
+      // Крит и лечение идут одним путём: обе зоны сбрасывают таймер и залипают,
+      // разнится только результат — урон против восстановленного сердца.
+      if (z.critical || z.heal) {
         state.combo++;
         state.speedGain += sliderConfig.speed_gain_per_zone || 0;
         state.bestCombo = Math.max(state.bestCombo, state.combo);
-        state.crit_damage++;
         updateCombo();
 
-        const comboBonus = state.combo * sliderConfig.combo_bonus_damage;
-        const critDamage = sliderConfig.damageCritical + comboBonus;
+        if (z.heal) {
+          healPlayer();
+          showNotification("+1 СЕРДЦЕ", "#54b957", 0);
+          healSound();
+        } else {
+          state.crit_damage++;
 
-        damageEnemy(critDamage);
-        showNotification(`-${critDamage} КРИТ!`, "#ff7a00", critDamage);
-        flashScreen();
-        sliderMonster.classList.remove("hit"); void sliderMonster.offsetWidth; sliderMonster.classList.add("hit");
-        hitSound(true, critDamage);
+          const comboBonus = state.combo * sliderConfig.combo_bonus_damage;
+          const critDamage = sliderConfig.damageCritical + comboBonus;
+
+          damageEnemy(critDamage);
+          showNotification(`-${critDamage} КРИТ!`, "#ff7a00", critDamage);
+          flashScreen();
+          sliderMonster.classList.remove("hit"); void sliderMonster.offsetWidth; sliderMonster.classList.add("hit");
+          hitSound(true, critDamage);
+        }
 
         const newRoundStartUnix = Date.now();
         state.slider.roundStartPerf = performance.now();
         state.slider.roundStartUnix = newRoundStartUnix;
         state.slider.bonusMs = 0;
+        resetSliderHolds();
+        startSliderHold(holdMs);
 
         const currentPos = state.slider.position;
         const currentDir = state.slider._prevDirection || 1;
-        const resetTravelTime = Math.max(
-          sliderConfig.travel_time_min,
-          (sliderConfig.travel_time_base - state.speedGain * sliderConfig.combo_travel_time_reduction) / state.difficulty
-        );
+        const resetTravelTime = sliderTravelTimeMs();
         state.slider._timeOffset = currentDir === 1
           ? currentPos * resetTravelTime
           : (2 - currentPos) * resetTravelTime;
 
         gameLog("round", {
           round: state.roundIndex,
-          zones: state.slider.zones.map(z => ({ left: z.left, right: z.right, critical: z.critical, required: z.required, hit: z.hit })),
+          zones: state.slider.zones.map(z => ({ left: z.left, right: z.right, critical: z.critical, required: z.required, hit: z.hit, heal: z.heal })),
           difficulty: state.difficulty,
           round_start: newRoundStartUnix,
           timer_reset: true,
@@ -4779,13 +5068,12 @@
           state.slider.active = false;
           if (state.slider.rafId) cancelAnimationFrame(state.slider.rafId);
           state.slider.rafId = null;
-          if (!state.isGameOver && !state.isVictory) requestAnimationFrame(startSliderRound);
+          scheduleNextRound(holdMs);
         } else {
           if (state.slider.rafId) cancelAnimationFrame(state.slider.rafId);
           state.slider.rafId = null;
           sliderTimerFill.style.width = "100%";
           sliderTimerFill.classList.remove("warn");
-          sliderStatus.textContent = `Осталось: ${requiredLeft}`;
           runSliderRound();
         }
         return;
@@ -4819,9 +5107,11 @@
         state.slider.active = false;
         if (state.slider.rafId) cancelAnimationFrame(state.slider.rafId);
         state.slider.rafId = null;
-        if (!state.isGameOver && !state.isVictory) requestAnimationFrame(startSliderRound);
+        // Закрывающий раунд удар залипает только визуально: следующий раунд пишется
+        // со своим round_start, так что серверу не нужно ничего пересчитывать.
+        scheduleNextRound(holdMs);
       } else {
-        sliderStatus.textContent = `Осталось: ${requiredLeft}`;
+        startSliderHold(holdMs);
       }
     }
 
@@ -4845,6 +5135,16 @@
       updateHeartsDisplay(); shakeScreen();
       hurtSound();
       if (state.playerHearts <= 0) gameOver();
+    }
+
+    // Попытка полечиться на полном здоровье невозможна: зону на него просто не ставим.
+    // Проверка остаётся — сервер считает сердца по логу и должен сойтись с клиентом.
+    function healPlayer() {
+      if (state.playerHearts >= maxHearts()) return;
+      state.playerHearts += sliderConfig.heal_hearts || 1;
+      const heart = heartsSection.querySelector(`[data-heart="${state.playerHearts - 1}"]`);
+      updateHeartsDisplay();
+      if (heart) { heart.classList.add("healing"); setTimeout(() => heart.classList.remove("healing"), 480); }
     }
 
     async function victory() {
@@ -5223,8 +5523,10 @@
       min_zone_left: 0.03, max_zone_left_bound: 0.94, zone_gap: 0.035,
       critical_zone_width: 0.055, critical_min_left: 0.02, critical_max_left_bound: 0.96,
       critical_gap: 0.025, critical_zone_chance: 0.35,
+      heal_zone_chance: 0.3, max_hearts: 3, heal_hearts: 1,
       max_zones: 2, base_zones: 2, difficulty_zone_multiplier: 8, difficulty_zone_divisor: 3,
       extra_zone_chance: 0.25, zone_time_restore: 0.1, speed_gain_per_zone: 1,
+      hit_stop_base_ms: 50, hit_stop_min_ms: 20,
       combo_travel_time_reduction: 15, combo_bonus_damage: 2,
       damageYellow: 7, damageGreen: 24, damageCritical: 45, greenRatio: 0.2
     };
