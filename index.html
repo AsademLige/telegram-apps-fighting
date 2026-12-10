@@ -3618,6 +3618,7 @@
       playerHearts: 3, enemyHP: 0, enemyMaxHP: 0, enemyStartHP: 0,
       isGameOver: false, isVictory: false,
       difficulty: 1, combo: 0, bestCombo: 0, crit_damage: 0,
+      speedGain: 0,
       playerDamageTaken: 0,
       soundEnabled: true,
       prevCombo: 0,
@@ -3626,7 +3627,8 @@
       _prevDirection: 0,
       slider: {
         zones: [], position: 0, active: false,
-        roundStart: 0, roundStartUnix: 0, rafId: null
+        roundStart: 0, roundStartUnix: 0, rafId: null,
+        hiddenAtPerf: 0, hiddenAtUnix: 0, bonusMs: 0
       },
       log: [], logSent: 0, sessionStartedAt: 0,
       finished: false, finishingPromise: null, nextSeq: 1, roundIndex: 0,
@@ -4222,8 +4224,8 @@
     window.addEventListener("pagehide", () => { void stopTelemetry(); });
 
     // ==================== LOGGING ====================
-    function gameLog(action, extra = {}) {
-      const entry = { seq: state.nextSeq++, ts: Date.now(), action, extra };
+    function gameLog(action, extra = {}, ts = Date.now()) {
+      const entry = { seq: state.nextSeq++, ts, action, extra };
       state.log.push(entry);
       if (state.log.length - state.logSent >= 10 || action === "start") void flushLogs(false);
     }
@@ -4402,6 +4404,7 @@
       state.playerHearts = 3;
       state.enemyHP = state.enemyStartHP;
       state.combo = 0; state.bestCombo = 0; state.crit_damage = 0;
+      state.speedGain = 0; state.slider.bonusMs = 0;
       state.playerDamageTaken = 0;
       state.isGameOver = false; state.isVictory = false;
       state.slider.active = false; state.slider.zones = [];
@@ -4454,6 +4457,33 @@
       sliderStatus.textContent = "ТАП ДЛЯ АТАКИ";
     }
 
+    function freezeSliderTimer() {
+      if (state.slider.hiddenAtPerf) return;
+      state.slider.hiddenAtPerf = performance.now();
+      state.slider.hiddenAtUnix = Date.now();
+    }
+
+    function resumeSliderTimer() {
+      if (!state.slider.hiddenAtPerf) return;
+      const deltaPerf = performance.now() - state.slider.hiddenAtPerf;
+      const deltaUnix = Date.now() - state.slider.hiddenAtUnix;
+      state.slider.hiddenAtPerf = 0;
+      state.slider.hiddenAtUnix = 0;
+      if (!state.slider.active) return;
+
+      state.slider.roundStartPerf += deltaPerf;
+      state.slider.roundStartUnix += deltaUnix;
+
+      if (state.slider.rafId) cancelAnimationFrame(state.slider.rafId);
+      state.slider.rafId = null;
+      runSliderRound();
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) freezeSliderTimer();
+      else resumeSliderTimer();
+    });
+
     function sliderDifficulty() {
       const d = Math.max(0, state.difficulty - 1);
       return {
@@ -4474,8 +4504,9 @@
     }
 
     function makeSliderZones() {
-      const { zones: count } = sliderDifficulty();
+      let { zones: count } = sliderDifficulty();
       const rng = seededRandom((battleSeed ^ Math.imul(state.roundIndex + 1, 0x9E3779B9)) >>> 0);
+      if (rng() < (sliderConfig.extra_zone_chance || 0)) count += 1;
       const zones = [];
       let attempts = 0;
 
@@ -4542,6 +4573,9 @@
       state.roundIndex++;
       state.slider.zones = makeSliderZones();
       const roundStartUnix = Date.now();
+      state.slider.hiddenAtPerf = 0;
+      state.slider.hiddenAtUnix = 0;
+      state.slider.bonusMs = 0;
 
       gameLog("round", {
         round: state.roundIndex,
@@ -4553,10 +4587,9 @@
       const currentPos = state.slider.position;
       const currentDirection = state.slider._prevDirection || 1;
 
-      const combo = state.combo;
       const travelTime = Math.max(
         sliderConfig.travel_time_min,
-        (sliderConfig.travel_time_base - combo * sliderConfig.combo_travel_time_reduction) / state.difficulty
+        (sliderConfig.travel_time_base - state.speedGain * sliderConfig.combo_travel_time_reduction) / state.difficulty
       );
 
       const offset = currentDirection === 1
@@ -4591,14 +4624,18 @@
       function frame(now) {
         if (!state.slider.active || state.isGameOver || state.isVictory || roundStartPerf !== state.slider.roundStartPerf) return;
 
-        const elapsedPerf = now - roundStartPerf;
-        const left = Math.max(0, total - elapsedPerf);
-        const ratio = left / total;
+        if (document.hidden) {
+          state.slider.rafId = requestAnimationFrame(frame);
+          return;
+        }
 
-        const combo = state.combo;
+        const elapsedPerf = now - roundStartPerf;
+        const left = Math.max(0, total - elapsedPerf + state.slider.bonusMs);
+        const ratio = Math.min(1, left / total);
+
         const travelTime = Math.max(
           sliderConfig.travel_time_min,
-          (sliderConfig.travel_time_base - combo * sliderConfig.combo_travel_time_reduction) / state.difficulty
+          (sliderConfig.travel_time_base - state.speedGain * sliderConfig.combo_travel_time_reduction) / state.difficulty
         );
 
         const totalCycle = travelTime * 2;
@@ -4659,10 +4696,9 @@
       const elapsedUnix = nowUnix - state.slider.roundStartUnix;
       const timeOffset = state.slider._timeOffset || 0;
 
-      const combo = state.combo;
       const travelTime = Math.max(
         sliderConfig.travel_time_min,
-        (sliderConfig.travel_time_base - combo * sliderConfig.combo_travel_time_reduction) / state.difficulty
+        (sliderConfig.travel_time_base - state.speedGain * sliderConfig.combo_travel_time_reduction) / state.difficulty
       );
 
       const totalCycle = travelTime * 2;
@@ -4682,7 +4718,7 @@
         input_seq: inputSeq, input_kind: inputKind, input_age_ms: tapInputAge, input_trusted: inputTrusted,
         source: sourceEvent ? (sourceEvent.code === "Space" ? "keyboard" : "pointer") : "programmatic",
         time_offset: state.slider._timeOffset || 0
-      });
+      }, nowUnix);
 
       if (zoneIndex < 0) {
         state.slider.active = false;
@@ -4701,6 +4737,7 @@
 
       if (z.critical) {
         state.combo++;
+        state.speedGain += sliderConfig.speed_gain_per_zone || 0;
         state.bestCombo = Math.max(state.bestCombo, state.combo);
         state.crit_damage++;
         updateCombo();
@@ -4717,16 +4754,17 @@
         const newRoundStartUnix = Date.now();
         state.slider.roundStartPerf = performance.now();
         state.slider.roundStartUnix = newRoundStartUnix;
+        state.slider.bonusMs = 0;
 
         const currentPos = state.slider.position;
         const currentDir = state.slider._prevDirection || 1;
-        const travelTime = Math.max(
+        const resetTravelTime = Math.max(
           sliderConfig.travel_time_min,
-          (sliderConfig.travel_time_base - state.combo * sliderConfig.combo_travel_time_reduction) / state.difficulty
+          (sliderConfig.travel_time_base - state.speedGain * sliderConfig.combo_travel_time_reduction) / state.difficulty
         );
         state.slider._timeOffset = currentDir === 1
-          ? currentPos * travelTime
-          : (2 - currentPos) * travelTime;
+          ? currentPos * resetTravelTime
+          : (2 - currentPos) * resetTravelTime;
 
         gameLog("round", {
           round: state.roundIndex,
@@ -4765,6 +4803,11 @@
       const inGreen = Math.abs(pos - center) <= (z.width * sliderConfig.greenRatio) / 2;
 
       state.combo++; state.bestCombo = Math.max(state.bestCombo, state.combo);
+      state.speedGain += sliderConfig.speed_gain_per_zone || 0;
+      if (z.required) {
+        const restore = sliderDifficulty().time * (sliderConfig.zone_time_restore || 0);
+        state.slider.bonusMs = Math.min(state.slider.bonusMs + restore, elapsedUnix);
+      }
       updateCombo();
       damageEnemy(amount);
       showNotification(`-${amount}`, inGreen ? "#63b85b" : "#e5c448", amount);
@@ -4794,6 +4837,9 @@
     function damagePlayer() {
       state.playerHearts--;
       state.playerDamageTaken++;
+      // Половина набранной с начала боя скорости сохраняется: осечка наказывает
+      // замедлением, но не обнуляет весь прогресс забега.
+      state.speedGain /= 2;
       const heart = heartsSection.querySelector(`[data-heart="${state.playerHearts}"]`);
       if (heart) { heart.classList.add("breaking"); setTimeout(() => heart.classList.remove("breaking"), 400); }
       updateHeartsDisplay(); shakeScreen();
@@ -5178,6 +5224,7 @@
       critical_zone_width: 0.055, critical_min_left: 0.02, critical_max_left_bound: 0.96,
       critical_gap: 0.025, critical_zone_chance: 0.35,
       max_zones: 2, base_zones: 2, difficulty_zone_multiplier: 8, difficulty_zone_divisor: 3,
+      extra_zone_chance: 0.25, zone_time_restore: 0.1, speed_gain_per_zone: 1,
       combo_travel_time_reduction: 15, combo_bonus_damage: 2,
       damageYellow: 7, damageGreen: 24, damageCritical: 45, greenRatio: 0.2
     };
