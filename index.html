@@ -4620,6 +4620,13 @@
       );
     }
 
+    // Зеркало _combo_multiplier() из API: урон растёт квадратично от длины комбо,
+    // combo_curve_gain = 0 выключает влияние комбо.
+    function damageMultiplier(combo) {
+      const ref = Math.max(1, sliderConfig.combo_curve_ref || 10);
+      return 1 + (sliderConfig.combo_curve_gain || 0) * Math.pow(combo / ref, 2);
+    }
+
     // Залипание считается от времени прохода: спокойный бег забирает базу целиком,
     // разогнанный — только минимум. hit_stop_base_ms = 0 выключает эффект.
     function sliderHoldMs(travelTime) {
@@ -5031,8 +5038,7 @@
         } else {
           state.crit_damage++;
 
-          const comboBonus = state.combo * sliderConfig.combo_bonus_damage;
-          const critDamage = sliderConfig.damageCritical + comboBonus;
+          const critDamage = Math.round(sliderConfig.damageCritical * damageMultiplier(state.combo));
 
           damageEnemy(critDamage);
           showNotification(`-${critDamage} КРИТ!`, "#ff7a00", critDamage);
@@ -5084,9 +5090,8 @@
       const effectiveHalf = half + toleranceRatio;
       const accuracy = Math.max(0, 1 - Math.abs(pos - center) / effectiveHalf);
 
-      const comboBonus = state.combo * sliderConfig.combo_bonus_damage;
       const baseDamage = Math.round(sliderConfig.damageYellow + (sliderConfig.damageGreen - sliderConfig.damageYellow) * accuracy);
-      const amount = baseDamage + comboBonus;
+      const amount = Math.round(baseDamage * damageMultiplier(state.combo));
 
       const inGreen = Math.abs(pos - center) <= (z.width * sliderConfig.greenRatio) / 2;
 
@@ -5527,8 +5532,8 @@
       max_zones: 2, base_zones: 2, difficulty_zone_multiplier: 8, difficulty_zone_divisor: 3,
       extra_zone_chance: 0.25, zone_time_restore: 0.1, speed_gain_per_zone: 1,
       hit_stop_base_ms: 50, hit_stop_min_ms: 20,
-      combo_travel_time_reduction: 15, combo_bonus_damage: 2,
-      damageYellow: 7, damageGreen: 24, damageCritical: 45, greenRatio: 0.2
+      combo_travel_time_reduction: 15, combo_curve_ref: 10, combo_curve_gain: 1.5,
+      damageYellow: 4, damageGreen: 14, damageCritical: 22, greenRatio: 0.2
     };
 
     let debugSpriteList = null;
