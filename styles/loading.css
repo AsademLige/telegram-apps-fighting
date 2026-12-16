@@ -1,0 +1,138 @@
+/* Экран загрузки боя: заголовок, прогресс, адаптация под узкие экраны. */
+
+#battle-loading-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #10251d;
+  color: #f3e7bd;
+  text-align: center;
+}
+
+.loading-header {
+  margin: 0 auto 30px auto;
+  text-align: justify;
+}
+
+.battle-loading-title {
+  display: block;
+  width: 100%;
+  font-size: 36px;
+  line-height: 1;
+  font-weight: 900;
+  text-transform: uppercase;
+  color: #f3e7bd;
+  text-shadow: 4px 4px 0 #07120d;
+  text-align: justify;
+  text-align-last: justify;
+}
+
+.battle-loading-subtitle {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  margin-bottom: 16px;
+  font-size: 14px;
+  line-height: 1;
+  font-weight: 700;
+  text-transform: lowercase;
+  color: #9eaf86;
+  text-shadow: 2px 2px 0 #07120d;
+  text-align-last: center;
+  letter-spacing: 13.7px;
+}
+
+.battle-loading-progress {
+  position: relative;
+  width: min(78vw, 520px);
+  height: 56px;
+  background: #17221c;
+  border: 3px solid #f3e7bd;
+  box-shadow: 5px 5px 0 #07120d;
+  overflow: hidden;
+  margin: 0 auto;
+}
+
+.battle-loading-progress-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0%;
+  background: #e7d79e;
+}
+
+.battle-loading-progress-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  font-weight: 900;
+  letter-spacing: 10px;
+  pointer-events: none;
+  background: linear-gradient(90deg,
+      #10251d 0%,
+      #10251d var(--progress, 0%),
+      #e7d79e var(--progress, 0%),
+      #e7d79e 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+}
+
+@media (max-width: 360px) {
+  .loading-header {
+    width: 85vw;
+  }
+
+  .battle-loading-title {
+    font-size: 34px;
+  }
+
+  .battle-loading-subtitle {
+    font-size: 14px;
+  }
+
+  .battle-loading-progress {
+    height: 50px;
+  }
+
+  .battle-loading-progress-text {
+    font-size: 18px;
+    letter-spacing: 4px;
+  }
+}
+
+#battle-loading-screen.hidden {
+  display: none;
+}
+
+@media (max-width: 360px) {
+  .loading-header {
+    width: 82vw;
+  }
+
+  .battle-loading-title {
+    font-size: 30px;
+  }
+
+  .battle-loading-subtitle {
+    font-size: 12px;
+  }
+
+  .battle-loading-progress {
+    width: 82vw;
+    height: 44px;
+  }
+
+  .battle-loading-progress-text {
+    font-size: 14px;
+    letter-spacing: 3px;
+  }
+}
+

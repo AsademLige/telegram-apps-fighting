@@ -1,0 +1,93 @@
+/* Эффекты поверх: уведомление, вспышка экрана, тряска. */
+
+#notification {
+  position: absolute;
+  top: 30%;
+  left: 50%;
+  margin-left: var(--notif-x, 0px);
+  margin-top: var(--notif-y, 0px);
+  transform: translate(-50%, -50%);
+  font-size: var(--notif-size, 29px);
+  font-weight: 900;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  opacity: 0;
+  pointer-events: none;
+  text-shadow: 3px 3px 0 #07120d;
+  white-space: nowrap;
+  z-index: 30;
+}
+
+#notification.show {
+  animation: notifyPulse .72s ease-out;
+}
+
+@keyframes notifyPulse {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(.55);
+  }
+
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.12);
+  }
+
+  75% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(.92);
+  }
+}
+
+#flash-overlay {
+  position: fixed;
+  inset: 0;
+  background: #63b85b;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 100;
+}
+
+#flash-overlay.flash {
+  animation: flashEffect .25s ease-out;
+}
+
+@keyframes flashEffect {
+  0% {
+    opacity: .42;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+#game.shake {
+  animation: shakeEffect .24s ease-out;
+}
+
+@keyframes shakeEffect {
+
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+
+  25% {
+    transform: translateX(-7px);
+  }
+
+  50% {
+    transform: translateX(7px);
+  }
+
+  75% {
+    transform: translateX(-4px);
+  }
+}
+

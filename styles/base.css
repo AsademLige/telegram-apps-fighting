@@ -1,0 +1,209 @@
+/* Базовый слой: страница, шапка игрока и энергия, футер, контейнер боя, дебаг-панель. */
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #10251d;
+  color: #f3e7bd;
+  font-family: "Press Start 2P", system-ui;
+  touch-action: none;
+  user-select: none;
+  position: fixed;
+  inset: 0;
+}
+
+.player-header {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 20px;
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  color: #7e879f;
+  text-transform: uppercase;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.player-header .ph-energy.zero {
+  color: #e95732;
+  text-shadow: 0 0 6px rgba(233, 87, 50, 0.4);
+  animation: energyPulse 1.2s ease-in-out infinite;
+}
+
+@keyframes energyPulse {
+
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.65;
+  }
+}
+
+.player-header .ph-energy.zero::before {
+  color: #e95732;
+}
+
+.energy-warning {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  background: #17221c;
+  border: 2px solid #e95732;
+  color: #e95732;
+  font-size: 7px;
+  letter-spacing: 1px;
+  padding: 4px 8px;
+  box-shadow: 2px 2px 0 #07120d;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+  white-space: nowrap;
+  z-index: 20;
+}
+
+.ph-energy.zero:hover .energy-warning {
+  opacity: 1;
+}
+
+.player-header .ph-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #9eaf86;
+}
+
+.player-header .ph-name::before {
+  content: '▸';
+  color: #63b85b;
+  font-size: 8px;
+}
+
+.player-header .ph-energy {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #d6c997;
+}
+
+.player-header .ph-energy::before {
+  content: '⚡';
+  font-size: 10px;
+}
+
+/* Рейд стоит не энергии, а часового кулдауна, поэтому в углу часы, а не ⚡ */
+.player-header .ph-energy.raid::before {
+  content: '🕐';
+}
+
+.pioneer-footer {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  text-align: center;
+  padding: 6px 8px 4px;
+  font-size: 9px;
+  letter-spacing: 2px;
+  color: #31533f;
+  text-transform: uppercase;
+  pointer-events: none;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.pioneer-footer::before,
+.pioneer-footer::after {
+  content: '☭';
+  font-size: 24px;
+  color: #31533f;
+}
+
+@media (max-width: 360px) {
+  .pioneer-footer {
+    font-size: 8px;
+    letter-spacing: 1.5px;
+    padding: 10px 12px 14px;
+    gap: 6px;
+  }
+
+  .pioneer-footer::before,
+  .pioneer-footer::after {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 360px) {
+  .player-header {
+    padding: 12px 16px;
+    font-size: 9px;
+  }
+
+  .pioneer-footer {
+    font-size: 8px;
+    letter-spacing: 1.5px;
+    padding: 10px 12px 14px;
+  }
+}
+
+#game {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+  background: #10251d;
+  background-image: radial-gradient(#1c3a2b 1px, transparent 1px);
+  background-size: 8px 8px;
+}
+
+/* Дебаг-панель (?debug=1): метка режима поверх всего, включая оверлеи */
+.debug-label {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #63b85b;
+  font-size: 8px;
+  letter-spacing: 2px;
+  z-index: 300;
+}
+
+#debug-sprite-btn {
+  position: absolute;
+  top: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #0d1f18;
+  border: 1px solid #63b85b;
+  color: #63b85b;
+  font-family: inherit;
+  font-size: 9px;
+  letter-spacing: 1px;
+  padding: 4px 10px;
+  cursor: pointer;
+  z-index: 300;
+}
+

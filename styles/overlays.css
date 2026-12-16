@@ -1,0 +1,294 @@
+/* Экраны-оверлеи: нет боя, поражение, победа со списком награды, состояния боя. */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: #10251d;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 200;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .25s;
+}
+
+.overlay.show {
+  opacity: 1;
+  pointer-events: all;
+}
+
+.overlay h1 {
+  font-size: 42px;
+  letter-spacing: 7px;
+  margin-bottom: 20px;
+  text-transform: uppercase;
+}
+
+#game-over h1 {
+  color: #e95732;
+  text-shadow: 4px 4px 0 #07120d;
+}
+
+#no-battle h1 {
+  font-size: 28px;
+  letter-spacing: 5px;
+  text-align: center;
+  color: #e95732;
+  text-shadow: 3px 3px 0 #07120d;
+  margin-bottom: 16px;
+}
+
+.no-battle-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+  margin-top: 16px;
+}
+
+.no-battle-actions button {
+  min-width: 220px;
+}
+
+#victory h1 {
+  color: #63b85b;
+  text-shadow: 4px 4px 0 #07120d;
+  font-size: 28px;
+  letter-spacing: 5px;
+  margin-bottom: 24px;
+  text-align: center;
+  transform-origin: center center;
+}
+
+#victory h1.celebrate {
+  animation: victoryCelebrate 1.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes victoryCelebrate {
+  0% {
+    transform: scale(0.3) rotate(-15deg);
+    opacity: 0;
+  }
+
+  25% {
+    transform: scale(1.35) rotate(4deg);
+    opacity: 1;
+  }
+
+  40% {
+    transform: scale(0.95) rotate(-3deg);
+  }
+
+  55% {
+    transform: scale(1.15) rotate(2deg);
+  }
+
+  70% {
+    transform: scale(0.98) rotate(-1deg);
+  }
+
+  85% {
+    transform: scale(1.05) rotate(0.5deg);
+  }
+
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+.reward-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.reward-item {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: #f3e7bd;
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  line-height: 1.5;
+  min-height: 1.5em;
+  transition: opacity 0.3s, filter 0.3s;
+}
+
+.reward-item.main {
+  color: #e7d79e;
+  font-size: 13px;
+  font-weight: 900;
+  text-shadow: 2px 2px 0 #07120d;
+}
+
+.reward-item.bonus {
+  color: #9eaf86;
+  font-size: 10px;
+}
+
+.reward-item .coin-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 1em;
+  font-size: 0.95em;
+  flex-shrink: 0;
+  text-align: center;
+}
+
+.reward-item.main .coin-icon {
+  font-size: 1.1em;
+}
+
+.reward-item .reward-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.reward-item.locked {
+  color: #5a6b55 !important;
+  opacity: 0.55;
+  filter: grayscale(0.7);
+  text-shadow: none !important;
+}
+
+.reward-item.locked .coin-icon {
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+
+.reward-item.locked .reward-text {
+  font-style: italic;
+  letter-spacing: 0.3px;
+}
+
+.reward-item.reward-appear {
+  animation: rewardSlideIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+.reward-item.main.reward-appear {
+  animation: rewardSlideInMain 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+.reward-item.reward-appear .coin-icon {
+  animation: coinSpin 0.6s ease-out;
+}
+
+@keyframes rewardSlideIn {
+  0% {
+    opacity: 0;
+    transform: translateX(-20px);
+    filter: brightness(0.5);
+  }
+
+  50% {
+    opacity: 1;
+    transform: translateX(4px);
+    filter: brightness(1.3);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+    filter: brightness(1);
+  }
+}
+
+@keyframes rewardSlideInMain {
+  0% {
+    opacity: 0;
+    transform: translateX(-24px) scale(0.9);
+    filter: brightness(0.5);
+  }
+
+  40% {
+    opacity: 1;
+    transform: translateX(4px) scale(1.04);
+    filter: brightness(1.4);
+  }
+
+  70% {
+    transform: translateX(-2px) scale(0.99);
+    filter: brightness(1.1);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+    filter: brightness(1);
+  }
+}
+
+@keyframes coinSpin {
+  0% {
+    transform: rotateY(0deg) scale(1);
+  }
+
+  30% {
+    transform: rotateY(180deg) scale(1.25);
+  }
+
+  60% {
+    transform: rotateY(360deg) scale(1.1);
+  }
+
+  100% {
+    transform: rotateY(540deg) scale(1);
+  }
+}
+
+.reward-item.empty {
+  color: #7e879f;
+  font-size: 10px;
+  font-style: italic;
+}
+
+.result {
+  color: #7e879f;
+  font-size: 12px;
+  letter-spacing: 2px;
+  line-height: 2;
+  text-align: center;
+  margin-bottom: 28px;
+}
+
+.overlay button {
+  padding: 15px 34px;
+  font-size: 13px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  background: #e7d79e;
+  border: 3px solid #f3e7bd;
+  color: #10251d;
+  border-radius: 0;
+  box-shadow: 5px 5px 0 #07120d;
+  font-weight: 900;
+}
+
+.game-over-actions {
+  display: grid;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.game-over-actions button {
+  min-width: 150px;
+}
+
+#game.battle-awaiting {
+  visibility: hidden;
+}
+
+#game.battle-ready {
+  visibility: visible;
+}
+

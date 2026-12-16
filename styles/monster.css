@@ -1,0 +1,105 @@
+/* Противник: каркас спрайта, растровая и ascii-картинка, тряска и смерть. */
+
+/* Каркас один для двух реализаций спрайта: растрового <img> и ascii-<canvas> */
+.monster-sprite {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  max-width: 100%;
+  max-height: 100%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  opacity: 0.7;
+  z-index: 1;
+}
+
+#slider-monster {
+  width: min(72vw, 460px);
+  height: min(72vw, 460px);
+  object-fit: contain;
+}
+
+/* Размер ascii-полотна считает js (AsciiView._fitCss) по свободной области */
+#slider-monster-ascii {
+  image-rendering: pixelated;
+}
+
+.monster-sprite.hit {
+  animation: monsterHit .24s ease-out;
+}
+
+@keyframes monsterHit {
+  0% {
+    transform: translate(-50%, -50%) scale(1);
+    filter: brightness(1);
+  }
+
+  25% {
+    transform: translate(-50%, -50%) scale(.96) translateX(-5px);
+    filter: brightness(1.7);
+  }
+
+  50% {
+    transform: translate(-50%, -50%) scale(1.03) translateX(5px);
+    filter: brightness(1.25);
+  }
+
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+.monster-sprite.death {
+  animation:
+    monsterShake 0.09s linear 14,
+    monsterFadeOut 1.25s ease-out forwards;
+  z-index: 50;
+}
+
+/* Частая-частая мелкая тряска */
+@keyframes monsterShake {
+
+  0%,
+  100% {
+    transform: translate(-50%, -50%);
+  }
+
+  20% {
+    transform: translate(calc(-50% - 4px), calc(-50% - 3px));
+  }
+
+  40% {
+    transform: translate(calc(-50% + 4px), calc(-50% + 2px));
+  }
+
+  60% {
+    transform: translate(calc(-50% - 3px), calc(-50% + 4px));
+  }
+
+  80% {
+    transform: translate(calc(-50% + 3px), calc(-50% - 3px));
+  }
+}
+
+@keyframes monsterFadeOut {
+  0% {
+    opacity: 0.7;
+  }
+
+  40% {
+    opacity: 0.65;
+  }
+
+  70% {
+    opacity: 0.4;
+  }
+
+  90% {
+    opacity: 0.15;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+

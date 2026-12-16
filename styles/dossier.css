@@ -1,0 +1,181 @@
+/* Досье противника: карточка встречи, строки, имя/описание, кнопки входа. */
+
+.monster-encounter {
+  position: relative;
+  color: #f3e7bd;
+  font-size: 11px;
+  letter-spacing: 1px;
+  line-height: 1.6;
+  text-align: left;
+  margin: 10px auto 0 auto;
+  padding: 28px 20px 20px 24px;
+  border: 2px solid #31533f;
+  background: #0d1f18;
+  box-shadow: 6px 6px 0 #07120d;
+  max-width: min(85vw, 360px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+
+  clip-path: polygon(34px 0, 100% 0,
+      100% 100%, 0 100%,
+      0 34px);
+}
+
+.dossier-pin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 10px;
+  height: 10px;
+  margin-top: 12px;
+  background: #a83828;
+  box-shadow:
+    2px 2px 0 #07120d,
+    inset -2px -2px 0 #7a2818,
+    inset 2px 2px 0 #c84838;
+  z-index: 1;
+}
+
+.dossier-wrapper {
+  position: relative;
+  max-width: min(85vw, 360px);
+  margin: 10px auto 0 auto;
+}
+
+.encounter-content {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.dossier-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dossier-row[hidden] {
+  display: none;
+}
+
+.dossier-label {
+  color: #e95732;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 2px;
+}
+
+.m-name {
+  color: #f3e7bd;
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  text-shadow: 2px 2px 0 #07120d;
+}
+
+.boss-title {
+  display: none;
+  color: #e95732;
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: 3px;
+  text-align: center;
+  text-shadow: 2px 2px 0 #07120d;
+}
+
+.boss-title.visible {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.boss-title .boss-warn {
+  transform: translateY(-5px);
+  font-size: 1.6em;
+  line-height: 1;
+}
+
+.m-desc {
+  color: #9eaf86;
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  line-height: 1.5;
+  text-transform: none;
+}
+
+.encounter-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px dashed #31533f;
+}
+
+.encounter-actions #start-battle-btn {
+  width: 100%;
+  padding: 14px 24px;
+  font-size: 12px;
+  letter-spacing: 2px;
+}
+
+@media (max-width: 360px) {
+  .monster-encounter {
+    padding: 24px 16px 16px 20px;
+  }
+
+  .m-name {
+    font-size: 14px;
+  }
+
+  .boss-title {
+    font-size: 18px;
+    letter-spacing: 2px;
+  }
+
+  .m-desc {
+    font-size: 10px;
+  }
+
+  .encounter-actions #start-battle-btn {
+    padding: 10px 20px;
+    font-size: 11px;
+  }
+}
+
+#retry-btn,
+#exit-btn,
+#no-battle-exit-btn {
+  background: #10251d;
+  color: #e7d79e;
+  border: 0;
+  box-shadow: none;
+  padding: 8px 34px;
+}
+
+#exit-btn {
+  margin-top: 8px;
+}
+
+
+/* =========================
+   BUTTON INTERACTIONS
+   ========================= */
+
+.overlay button,
+#retry-btn {
+  position: relative;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+
+  transition:
+    background-color .12s steps(2, end),
+    color .12s steps(2, end),
+    border-color .12s steps(2, end),
+    transform .08s steps(2, end),
+    box-shadow .08s steps(2, end),
+    filter .12s steps(2, end);
+}
+

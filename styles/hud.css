@@ -1,0 +1,272 @@
+/* Интерфейс боя: статус, зона ввода, полоса здоровья противника, комбо и сердца. */
+
+#status {
+  height: 24dvh;
+  min-height: 145px;
+  padding: 16px 18px 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+  z-index: 10;
+}
+
+#input-zone {
+  height: 76dvh;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  touch-action: none;
+}
+
+#monster-area {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  position: relative;
+}
+
+#enemy-section {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+#enemy-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+#enemy-label {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 3px;
+  color: #f3e7bd;
+  text-transform: uppercase;
+}
+
+#enemy-core {
+  font-size: 10px;
+  color: #e95732;
+  letter-spacing: 2px;
+  font-weight: 700;
+}
+
+#enemy-hp-bar {
+  height: 10px;
+  background: #17221c;
+  border-radius: 0;
+  overflow: hidden;
+  border: 2px solid #f3e7bd;
+  box-shadow: 3px 3px 0 #07120d;
+}
+
+#enemy-hp-fill {
+  height: 100%;
+  width: 100%;
+  background: #e95732;
+  transition: width .22s steps(8, end);
+}
+
+/* Полоса общего здоровья босса на итоговом экране рейда */
+.raid-hp-bar {
+  height: 14px;
+  background: #17221c;
+  overflow: hidden;
+  border: 2px solid #f3e7bd;
+  box-shadow: 3px 3px 0 #07120d;
+  margin-bottom: 10px;
+}
+
+.raid-hp-fill {
+  height: 100%;
+  width: 100%;
+  background: #e95732;
+  transition: width .4s steps(10, end);
+}
+
+.raid-hp-fill.dead {
+  background: #6f7d55;
+}
+
+#combo {
+  font-size: 13px;
+  letter-spacing: 3px;
+  color: #d6c997;
+  min-height: 18px;
+  text-align: center;
+  font-weight: 800;
+  transition: transform 0.1s ease-out;
+}
+
+#combo.pulse {
+  animation: comboPulse var(--pulse-duration, 0.4s) ease-out;
+}
+
+@keyframes comboPulse {
+  0% {
+    transform: scale(1);
+  }
+
+  20% {
+    transform: scale(var(--pulse-scale, 1.2)) rotate(var(--pulse-rotate, -3deg));
+  }
+
+  40% {
+    transform: scale(var(--pulse-mid-scale, 1.15)) rotate(var(--pulse-rotate-mid, 2deg));
+  }
+
+  60% {
+    transform: scale(var(--pulse-mid-scale-2, 1.1)) rotate(var(--pulse-rotate-2, -1deg));
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+#combo b {
+  color: #63b85b;
+  display: inline-block;
+  transition: transform 0.15s ease-out;
+}
+
+#combo.pulse b {
+  animation: comboValuePulse var(--pulse-duration, 0.4s) ease-out;
+}
+
+@keyframes comboValuePulse {
+  0% {
+    transform: scale(1);
+  }
+
+  30% {
+    transform: scale(var(--pulse-value-scale, 1.4));
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+#hearts-section {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  margin: 10px auto;
+}
+
+.heart {
+  width: 50px;
+  height: 50px;
+  padding: 4px;
+  box-sizing: content-box;
+  transition: transform .2s, opacity .2s;
+  shape-rendering: crispEdges;
+  filter:
+    drop-shadow(3px 0 0 #f3e7bd) drop-shadow(-3px 0 0 #f3e7bd) drop-shadow(0 3px 0 #f3e7bd) drop-shadow(0 -3px 0 #f3e7bd);
+}
+
+.heart svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.heart.lost {
+  opacity: .15;
+  filter: grayscale(1);
+}
+
+.heart.breaking {
+  animation: heartBreak .35s ease-out;
+}
+
+.heart.healing {
+  animation: heartHeal .48s ease-out;
+}
+
+.heart.last-heart:not(.lost) {
+  animation: heartShake 0.45s infinite;
+  filter:
+    drop-shadow(3px 0 0 #e95732) drop-shadow(-3px 0 0 #e95732) drop-shadow(0 3px 0 #e95732) drop-shadow(0 -3px 0 #e95732);
+}
+
+@keyframes heartShake {
+
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+
+  10% {
+    transform: translate(-1.5px, -1px) rotate(-2deg);
+  }
+
+  20% {
+    transform: translate(1.5px, -1.5px) rotate(2deg);
+  }
+
+  30% {
+    transform: translate(-1px, 1.5px) rotate(-1deg);
+  }
+
+  40% {
+    transform: translate(1.5px, 1px) rotate(2deg);
+  }
+
+  50% {
+    transform: translate(-1.5px, -1.5px) rotate(-2deg);
+  }
+
+  60% {
+    transform: translate(1px, 0) rotate(1deg);
+  }
+
+  70% {
+    transform: translate(-1.5px, 1.5px) rotate(-2deg);
+  }
+
+  80% {
+    transform: translate(1.5px, -1px) rotate(2deg);
+  }
+
+  90% {
+    transform: translate(0, 1.5px) rotate(-1deg);
+  }
+}
+
+@keyframes heartBreak {
+  0% {
+    transform: scale(1);
+  }
+
+  40% {
+    transform: scale(1.5) rotate(-8deg);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Только transform: filter на .heart уже занят пиксельной обводкой, ломать её
+   вспышкой не нужно. */
+@keyframes heartHeal {
+  0% {
+    transform: scale(0.35) rotate(6deg);
+  }
+
+  55% {
+    transform: scale(1.4) rotate(-4deg);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+

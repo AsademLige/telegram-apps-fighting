@@ -1,0 +1,144 @@
+/* Кнопки и управление: hover/touch-состояния, переключатель звука, каретка типиста. */
+
+@media (hover: hover) and (pointer: fine) {
+  .overlay button:not(:disabled):hover {
+    background: #f3e7bd;
+    color: #10251d;
+    border-color: #fff5cf;
+    transform: translate(-2px, -2px);
+    box-shadow: 7px 7px 0 #07120d, 0 0 0 2px rgba(99, 184, 91, .15);
+    filter: brightness(1.04);
+  }
+
+  #retry-btn:not(:disabled):hover {
+    color: #fff5cf;
+    background: #173429;
+    transform: translate(-1px, -1px);
+    box-shadow: 4px 4px 0 #07120d;
+  }
+}
+
+.overlay button:not(:disabled):active {
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0 #07120d;
+  background: #d6c997;
+  border-color: #e7d79e;
+  filter: brightness(.94);
+}
+
+#retry-btn:not(:disabled):active {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+  background: #0b1b14;
+  color: #f3e7bd;
+}
+
+.overlay button:focus-visible {
+  outline: 2px solid #63b85b;
+  outline-offset: 4px;
+}
+
+.overlay button:disabled {
+  opacity: .45;
+  cursor: default;
+  filter: grayscale(.5);
+  transform: none;
+  box-shadow: 3px 3px 0 #07120d;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .overlay button:not(:disabled) {
+    transition:
+      background-color .08s steps(2, end),
+      transform .08s steps(2, end),
+      box-shadow .08s steps(2, end),
+      filter .08s steps(2, end);
+  }
+
+  .overlay button:not(:disabled):active {
+    transform: translate(3px, 3px) scale(.98);
+    box-shadow: 1px 1px 0 #07120d;
+    background: #d6c997;
+    filter: brightness(.92);
+  }
+
+  #retry-btn:not(:disabled):active {
+    transform: translate(2px, 2px) scale(.98);
+    box-shadow: none;
+  }
+}
+
+#sound-toggle-btn.sound-toggle {
+  position: absolute;
+  padding: 6px 12px;
+  top: 54px;
+  right: 16px;
+  width: 46px;
+  height: 46px;
+  background: #17221c;
+  border: 2px solid #f3e7bd;
+  box-shadow: 3px 3px 0 #07120d;
+  color: #f3e7bd;
+  font-size: 12px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 20;
+  pointer-events: auto;
+  transition: transform .08s steps(2, end), box-shadow .08s steps(2, end), background .12s;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sound-toggle.muted {
+  background: #0d1f18;
+  color: #7e879f;
+  border-color: #31533f;
+  box-shadow: 3px 3px 0 #07120d;
+}
+
+.sound-toggle:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 #07120d;
+}
+
+.sound-toggle .sound-icon {
+  display: block;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.typewriter-cursor {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  background: #63b85b;
+  margin-left: 2px;
+  animation: cursorBlink 0.8s infinite;
+  vertical-align: text-bottom;
+}
+
+@keyframes cursorBlink {
+
+  0%,
+  49% {
+    opacity: 1;
+  }
+
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.m-desc {
+  min-height: 48px;
+}
+
+.monster-encounter {
+  min-height: 180px;
+}
+
+.m-name {
+  min-height: 24px;
+}
