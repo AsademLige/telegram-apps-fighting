@@ -3,10 +3,23 @@ import { AsciiArt } from './engine.js';
 
 const asciiCache = new Map();
 
+const ASCII_LOAD_TIMEOUT_MS = 6000;
+const ASCII_LOAD_TIMEOUT_ENABLED = true;
+
+function fetchWithDeadline(url, options) {
+  if (!ASCII_LOAD_TIMEOUT_ENABLED || ASCII_LOAD_TIMEOUT_MS <= 0) return fetch(url, options);
+  return new Promise((resolve, reject) => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), ASCII_LOAD_TIMEOUT_MS);
+    const settle = fn => value => { clearTimeout(timer); fn(value); };
+    fetch(url, { ...options, signal: controller.signal }).then(settle(resolve), settle(reject));
+  });
+}
+
 export function loadAsciiArt(url) {
   let pending = asciiCache.get(url);
   if (!pending) {
-    pending = fetch(url)
+    pending = fetchWithDeadline(url)
       .then(r => {
         if (!r.ok) throw new Error(`ascii ${r.status}`);
         return r.json();
@@ -36,7 +49,7 @@ function asciiPoolFrom(raw) {
 }
 
 export function asciiHas(url) {
-  return fetch(url, { method: 'HEAD' })
+  return fetchWithDeadline(url, { method: 'HEAD' })
     .then(r => (r.ok ? true : (r.status === 405 || r.status === 501 ? Promise.reject(new Error('no HEAD')) : false)));
 }
 
@@ -70,7 +83,7 @@ async function resolveAsciiPool() {
     // сервер не отдаёт HEAD — остаётся только манифест
   }
   try {
-    const r = await fetch(ASCII_DEFAULTS_MANIFEST);
+    const r = await fetchWithDeadline(ASCII_DEFAULTS_MANIFEST);
     return r.ok ? asciiPoolFrom(await r.json()) : [];
   } catch (error) {
     return [];
