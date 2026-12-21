@@ -23,7 +23,7 @@ export function startGame(showDossier = true) {
 
   startTelemetry();
   state.finished = false; state.finishingPromise = null;
-  state.terminalLogged = false; state.terminalResult = null;
+  state.terminalLogged = false; state.terminalResult = null; state.rescueSent = false;
   S.dossierRegistersBattle = false;
   MODE.resetBattle();
   state.log = []; state.logSent = 0; state.nextSeq = 1; state.roundIndex = 0;

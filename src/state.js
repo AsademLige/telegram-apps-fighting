@@ -34,6 +34,8 @@ export const state = {
   // Терминальное событие журнала пишется один раз: повторный вызов finish после
   // сетевого сбоя должен дослать тот же итог, а не второе «death».
   terminalLogged: false, terminalResult: null,
+  // Спасательный keepalive-финиш шлётся один раз на попытку боя.
+  rescueSent: false,
 };
 
 export const S = {

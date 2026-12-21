@@ -140,25 +140,66 @@ export async function finishBattle(result, opts = {}) {
 }
 
 /*
+ * Спасательный финиш: собственный keepalive-запрос, независимый от in-flight
+ * промиса. Навигация (reload при возврате во вкладку, закрытие вебвью) убивает
+ * обычные fetch'и вместе со страницей — в логах сервера это выглядит как
+ * «OPTIONS /raid/finish 200, а POST нет вовсе». keepalive с закэшированным
+ * префлайтом переживает страницу, поэтому итог уносим им и только им.
+ */
+const RESCUE_SUFFIX_EVENTS = 40;
+const RESCUE_HIDE_DELAY_MS = 5000;
+let rescueTimer = null;
+
+export function rescueFinish(force = false) {
+  if (!S.apiReady || !S.battle) return false;
+  if (!state.terminalLogged || state.finished || state.rescueSent) return false;
+  // Без force не мешаем живому финишу: страница ещё работает, он может успеть сам.
+  if (state.finishingPromise && !force) return false;
+  state.rescueSent = true;
+  let logs = state.log.slice(state.logSent);
+  if (new Blob([JSON.stringify({ result: state.terminalResult, logs })]).size > PAGEHIDE_BODY_LIMIT) {
+    // Хвоста с терминальным событием достаточно: сервер мержит события по seq,
+    // дубликаты схлопываются, голову он уже получил дельтами.
+    logs = state.log.slice(-RESCUE_SUFFIX_EVENTS);
+  }
+  postFinish(state.terminalResult, logs, { keepalive: true, timeoutMs: PAGEHIDE_FINISH_TIMEOUT_MS })
+    .catch(() => {});
+  return true;
+}
+
+function keepaliveFlushPending() {
+  const pending = state.log.slice(state.logSent);
+  if (!pending.length) return;
+  apiRequest("/battle/log",
+    { method: "POST", body: JSON.stringify({ logs: pending }), keepalive: true }, 5000)
+    .then(payload => {
+      if (Number.isFinite(Number(payload.total))) state.logServerTotal = Number(payload.total);
+      state.logSent = Math.max(state.logSent, state.log.length);
+    })
+    .catch(() => {});
+}
+
+/*
  * pagehide — последний шанс что-то отправить: мини-апп на мобильном умирает раньше
- * ответа сервера. Дельту уносим всегда, а итог боя — только если он уже известен и
- * влезает в лимит keepalive: раньше на этом месте висел 87-килобайтный POST, который
- * не досылался никогда.
+ * ответа сервера. Дельту уносим всегда, а итог боя — спасательным финишем: раньше
+ * на этом месте висел 87-килобайтный POST, который не досылался никогда.
  */
 window.addEventListener("pagehide", () => {
   if (!S.apiReady || !S.battle) return;
-  const pending = state.log.slice(state.logSent);
-  if (pending.length) {
-    apiRequest("/battle/log",
-      { method: "POST", body: JSON.stringify({ logs: pending }), keepalive: true }, 5000)
-      .then(payload => {
-        if (Number.isFinite(Number(payload.total))) state.logServerTotal = Number(payload.total);
-        state.logSent = Math.max(state.logSent, state.log.length);
-      })
-      .catch(() => {});
-  }
-  if (state.terminalLogged && !state.finished) {
-    void finishBattle(state.terminalResult,
-      { keepalive: true, timeoutMs: PAGEHIDE_FINISH_TIMEOUT_MS });
+  if (!rescueFinish(true)) keepaliveFlushPending();
+});
+
+// Фон без pagehide: мобильное вебвью ОС может убить молча, а возврат во вкладку
+// перезагружает страницу (boot.js) — оба момента страхуем тем же финишем.
+window.addEventListener("visibilitychange", () => {
+  if (!S.apiReady || !S.battle) return;
+  if (document.visibilityState === "hidden") {
+    if (!rescueFinish(false)) keepaliveFlushPending();
+    if (state.terminalLogged && !state.finished && !state.rescueSent) {
+      clearTimeout(rescueTimer);
+      rescueTimer = setTimeout(() => rescueFinish(true), RESCUE_HIDE_DELAY_MS);
+    }
+  } else {
+    clearTimeout(rescueTimer);
   }
 });
