@@ -23,10 +23,12 @@ export function startGame(showDossier = true) {
 
   startTelemetry();
   state.finished = false; state.finishingPromise = null;
+  state.terminalLogged = false; state.terminalResult = null;
   S.dossierRegistersBattle = false;
   MODE.resetBattle();
   state.log = []; state.logSent = 0; state.nextSeq = 1; state.roundIndex = 0;
-  S.logFlushInFlight = false;
+  state.logServerTotal = 0;
+  S.logFlushInFlight = null;
 
   const rewardDefaults = [
     { id: "reward-main", icon: "💰", text: "Основная награда" },
