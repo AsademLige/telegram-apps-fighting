@@ -1,7 +1,7 @@
 import { loadEnvConfig } from './api.js';
 import { warmAsciiArt } from './ascii/pool.js';
 import { monsterStage } from './ascii/view.js';
-import { rescueFinish } from './battlelog.js';
+import { rescueFinish, retryPendingFinish } from './battlelog.js';
 import { DEBUG_MODE, tg } from './context.js';
 import { debugBoot } from './debug.js';
 import { battleStartOverlay } from './dom.js';
@@ -103,6 +103,13 @@ if (DEBUG_MODE) window.FIGHTING_STATE = { state, S };
   }
   const loaded = await loadBattle();
   if (loaded) {
+    // Незакрытый финал прошлой попытки: сначала досылаем его, и только потом
+    // входим в бой, иначе игрок переиграет уже оплаченный сервером результат.
+    const recovered = await retryPendingFinish();
+    if (recovered) {
+      window.location.reload();
+      return;
+    }
     await showLoadedBattleScreen();
     startGame();
     await startDescriptionTypewriter();

@@ -26,10 +26,11 @@ export const state = {
     hiddenAtPerf: 0, hiddenAtUnix: 0, bonusMs: 0,
     holds: [], frozenMs: 0, nextRoundTimer: 0
   },
-  log: [], logSent: 0, sessionStartedAt: 0,
-  // Сколько событий журнала сервер подтвердил в ответ на /battle/log: по нему
-  // решаем, нужен ли журнал в теле финального запроса.
-  logServerTotal: 0,
+  log: [], sessionStartedAt: 0,
+  // Финальный запрос готовится один раз и переиспользуется retry, keepalive-
+  // спасением и восстановлением из localStorage: страница может умереть в любой
+  // момент, и у неё всегда должен быть готовый к отправке байт-блок.
+  pendingBody: null, pendingJson: null, pendingBlob: null,
   finished: false, finishingPromise: null, nextSeq: 1, roundIndex: 0,
   // Терминальное событие журнала пишется один раз: повторный вызов finish после
   // сетевого сбоя должен дослать тот же итог, а не второе «death».
@@ -45,8 +46,6 @@ export const S = {
   tg_data: {},
   apiReady: false,
   battleSeed: 0,
-  // Незакрытый сброс журнала: держим промис, чтобы финиш боя мог его дождаться.
-  logFlushInFlight: null,
   // Состояние общего босса: приходит с GET /raid и обновляется после каждой попытки.
   raidView: null,
   // Итог последней попытки — то, что рисует уникальный финальный экран рейда.

@@ -26,9 +26,8 @@ export function startGame(showDossier = true) {
   state.terminalLogged = false; state.terminalResult = null; state.rescueSent = false;
   S.dossierRegistersBattle = false;
   MODE.resetBattle();
-  state.log = []; state.logSent = 0; state.nextSeq = 1; state.roundIndex = 0;
-  state.logServerTotal = 0;
-  S.logFlushInFlight = null;
+  state.log = []; state.nextSeq = 1; state.roundIndex = 0;
+  state.pendingBody = null; state.pendingJson = null; state.pendingBlob = null;
 
   const rewardDefaults = [
     { id: "reward-main", icon: "💰", text: "Основная награда" },
