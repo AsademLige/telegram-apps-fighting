@@ -90,7 +90,6 @@ export function hitSound(perfect = false, damage = 0) {
   const now = state.audio.currentTime;
 
   if (perfect) {
-    // КРИТ: резкий "clang" с гармониками
     const osc1 = state.audio.createOscillator();
     const osc2 = state.audio.createOscillator();
     const gain = state.audio.createGain();
@@ -112,7 +111,6 @@ export function hitSound(perfect = false, damage = 0) {
     osc1.start(now); osc2.start(now);
     osc1.stop(now + 0.25); osc2.stop(now + 0.25);
 
-    // Добавляем звонкую гармонику через 35мс
     setTimeout(() => {
       if (!state.audio) return;
       const t = state.audio.currentTime;
@@ -129,7 +127,6 @@ export function hitSound(perfect = false, damage = 0) {
 
     haptic([18, 35, 18]);
   } else {
-    // ОБЫЧНЫЙ УДАР: "thud" с pitch drop
     const baseFreq = 280 + (damage / 24) * 200;
 
     const osc = state.audio.createOscillator();

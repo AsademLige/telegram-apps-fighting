@@ -139,8 +139,6 @@ export async function startNewBattle(sourceBtn = null) {
 
     await new Promise(r => setTimeout(r, 250));
 
-    // Режим решает, показывать ли досье второй раз: рейдовая попытка
-    // регистрируется прямо с него и сразу уходит в бой.
     await MODE.enterBattle();
 
   } catch (error) {
@@ -149,7 +147,6 @@ export async function startNewBattle(sourceBtn = null) {
     const loadingScreen = document.getElementById("battle-loading-screen");
     loadingScreen.classList.remove("show");
 
-    // true — режим сам привёл экран в порядок (кулдаун, «рейда нет»).
     if (MODE.onStartError(error)) return;
   } finally {
     if (sourceBtn) {

@@ -49,7 +49,6 @@ export function compactInput(e) {
   const out = { k: KIND_CODES[e.kind] || e.kind, t: e.client_ts, q: e.seq };
   if (Number.isFinite(e.x)) out.x = roundCoord(e.x);
   if (Number.isFinite(e.y)) out.y = roundCoord(e.y);
-  // u ставим только для нетрестового ввода: сервер трактует отсутствие как доверие.
   if (e.trusted === false) out.u = 1;
   return out;
 }

@@ -1,18 +1,11 @@
-
-// Рейд открывает ту же миниигру охоты, поэтому режим приходит префиксом
-// стартового параметра: "raid_<chat_id>" вместо "<chat_id>".
 export const RAID_START_PREFIX = "raid_";
 
-// Подпись в шапке досье: рейд — общая тревога, босс охоты — своё слово.
 export const BOSS_LABEL_RAID = "[ALERT]";
 
 export const BOSS_LABEL_HUNT = "[БОСС]";
 
 export const SOUND_STORAGE_KEY = 'sound_enabled';
 
-// Разрушение зоны: она гаснет в кадр удара, а от неё разлетаются ASCII-искры —
-// по мотивам брызг крови монстра (radial-разлёт и дуга с гравитацией).
-// COUNT/CRIT_COUNT/HEAL_COUNT = 0 выключает эффект, зона при этом всё равно исчезает.
 export const ZONE_SPARK_FX = {
   COUNT: 9,                 // искр от обычной зоны
   CRIT_COUNT: 14,           // искр от крит-зоны

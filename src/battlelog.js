@@ -5,19 +5,10 @@ import { S, state } from './state.js';
 import { stopTelemetry, takeTelemetryEvents } from './telemetry.js';
 import { updateEnergyState } from './ui/hud.js';
 
-/*
- * Транспорт v2: журнал и поток вводов живут в памяти до конца боя и уходят одним
- * финальным запросом — компактные ключи, gzip-тело (CompressionStream с откатом
- * на plain JSON). Целый журнал сервер проверяет реплеем, неполный засчитывает
- * льготной веткой (grace) по заявленному итогу.
- * От /battle/log осталась единственная пинг-отправка на старте: она переводит
- * battle prepared -> started и сообщает боту о начале боя.
- */
 const START_PING_TIMEOUT_MS = 8000;
 const FINISH_TIMEOUT_MS = 30000;
 const FINISH_ATTEMPTS = 3;
 const FINISH_BACKOFF_MS = [900, 2600];
-// Компактный журнал gzip-ится в единицы КБ, поэтому keepalive-спасение уносит его целиком.
 const PAGEHIDE_FINISH_TIMEOUT_MS = 4500;
 const PENDING_KEY = "fighting_pending_finish";
 const PENDING_TTL_MS = 24 * 60 * 60 * 1000;
@@ -57,9 +48,7 @@ export function buildFinishBody(result) {
     inputs: takeTelemetryEvents().map(compactInput)
   };
   const battleStarted = num(S.battle && S.battle.started_timestamp);
-  // bt привязывает финиш к конкретной жизни боя: /battle/restart меняет
-  // started_timestamp, и отложенный финал прошлой попытки не должен закрыть
-  // начатую заново попытку.
+
   if (battleStarted) body.bt = battleStarted;
   return body;
 }
@@ -78,8 +67,6 @@ async function gzipText(text) {
 function finishRequestInit(body, keepalive) {
   const init = { method: "POST", body };
   if (body instanceof Blob) {
-    // Content-Encoding — forbidden header для fetch, поэтому флаг сжатия едет
-    // своим заголовком, который сервер читает в read_finish_payload.
     init.headers = { "Content-Type": "application/gzip", "X-Encoding": "gzip" };
   }
   if (keepalive) init.keepalive = true;
@@ -104,8 +91,6 @@ async function postFinish(path, body, opts = {}) {
 function savePending(bodyObj) {
   if (!S.battle) return false;
   let payload = bodyObj;
-  // Квота localStorage на мобильных WebView кончается раньше, чем кажется:
-  // при переполнении пробуем ещё раз без потока вводов — журнал дороже.
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       localStorage.setItem(PENDING_KEY, JSON.stringify({
@@ -186,7 +171,7 @@ export function rescueFinish(force = false) {
   const body = state.pendingBlob || state.pendingJson ||
     JSON.stringify(buildFinishBody(state.terminalResult));
   postFinish(MODE.api.finish, body, { keepalive: true, timeoutMs: PAGEHIDE_FINISH_TIMEOUT_MS })
-    .catch(() => {});
+    .catch(() => { });
   return true;
 }
 
@@ -212,8 +197,6 @@ export async function retryPendingFinish() {
   const json = JSON.stringify(pending.payload);
   const blob = await gzipText(json);
   try {
-    // Одна попытка с коротким потолком: задерживать вход в мини-апп ради
-    // прошлого боя нельзя; при сетевом сбое pending доживёт до следующего запуска.
     await postFinish(pending.api || MODE.api.finish, blob || json,
       { timeoutMs: 12000, attempts: 1 });
     clearPending();
@@ -231,8 +214,6 @@ window.addEventListener("pagehide", () => {
   rescueFinish(true);
 });
 
-// Фон без pagehide: мобильное вебвью ОС может убить молча, а возврат во вкладку
-// перезагружает страницу (boot.js) — оба момента страхуем тем же финишем.
 window.addEventListener("visibilitychange", () => {
   if (!S.apiReady || !S.battle) return;
   if (document.visibilityState === "hidden") {

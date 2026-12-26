@@ -45,7 +45,6 @@ function setupEventListeners() {
     resolveSliderHit(e);
   }, { passive: false });
   document.getElementById("start-battle-btn").addEventListener("click", function () {
-    // Досье рейда показывается до /raid/start, поэтому его кнопка регистрирует попытку.
     if (S.dossierRegistersBattle) { void startNewBattle(this); return; }
     beginBattle();
   });
@@ -75,24 +74,17 @@ initAudio();
 if (state.audio) {
   state.audio.resume();
 }
-// Порядок важен: слушатели на одном #input-zone идут в порядке регистрации, поэтому
-// телеметрия должна успеть записать pointerdown до того, как обработчик игры подпишет
-// тапу Date.now(). Иначе lastInput ссылается на предыдущий палец, а «свой» ввод имеет
-// client_ts позже тапа и не попадает в окно корреляции на сервере.
 startTelemetry();
 setupEventListeners();
 
-// прогреваем пул ascii-моделей, чтобы бой не ждал список
 void warmAsciiArt().catch(() => { });
 
-// поворот или изменение окна: сетка пересобирается под новую площадь слота
 let monsterResizeTimer = null;
 window.addEventListener("resize", () => {
   clearTimeout(monsterResizeTimer);
   monsterResizeTimer = setTimeout(() => monsterStage.onResize(), 200);
 });
 
-// ?debug=1: наружу виден только объект состояния — имена ES-модулей не попадают в глобальную область
 if (DEBUG_MODE) window.FIGHTING_STATE = { state, S };
 
 (async () => {
@@ -103,8 +95,6 @@ if (DEBUG_MODE) window.FIGHTING_STATE = { state, S };
   }
   const loaded = await loadBattle();
   if (loaded) {
-    // Незакрытый финал прошлой попытки: сначала досылаем его, и только потом
-    // входим в бой, иначе игрок переиграет уже оплаченный сервером результат.
     const recovered = await retryPendingFinish();
     if (recovered) {
       window.location.reload();
@@ -117,9 +107,7 @@ if (DEBUG_MODE) window.FIGHTING_STATE = { state, S };
 })();
 
 document.addEventListener("visibilitychange", () => {
-  // в дебаге не перезагружаем: иначе возврат во вкладку стирает подобранный спрайт
   if (document.visibilityState === "visible" && !DEBUG_MODE) {
-    // reload убьёт in-flight финиш: keepalive-спасение должно уйти до навигации
     rescueFinish(true);
     setLoadingProgress(50);
     window.location.reload();

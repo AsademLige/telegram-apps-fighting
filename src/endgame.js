@@ -25,7 +25,6 @@ export async function victory() {
   S.sliderMonster.classList.remove("death");
   S.sliderMonster.style.opacity = "0";
 
-  // Экран результата выбирает режим: охота показывает награду, рейд — общий босс.
   MODE.showVictory();
   finishBattle("victory").catch(err => console.error("[battle] finish failed", err));
 }

@@ -27,15 +27,9 @@ export const state = {
     holds: [], frozenMs: 0, nextRoundTimer: 0
   },
   log: [], sessionStartedAt: 0,
-  // Финальный запрос готовится один раз и переиспользуется retry, keepalive-
-  // спасением и восстановлением из localStorage: страница может умереть в любой
-  // момент, и у неё всегда должен быть готовый к отправке байт-блок.
   pendingBody: null, pendingJson: null, pendingBlob: null,
   finished: false, finishingPromise: null, nextSeq: 1, roundIndex: 0,
-  // Терминальное событие журнала пишется один раз: повторный вызов finish после
-  // сетевого сбоя должен дослать тот же итог, а не второе «death».
   terminalLogged: false, terminalResult: null,
-  // Спасательный keepalive-финиш шлётся один раз на попытку боя.
   rescueSent: false,
 };
 
